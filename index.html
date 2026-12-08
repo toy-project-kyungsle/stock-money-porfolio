@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Let's Drive</title>
+<meta name="claude:search" content="A playful driving hub page: a cartoon driver in a little convertible drives along hand-drawn roads on a bright yellow map, steered with the arrow keys or by tapping. Three doodle buildings numbered 1, 2 and 3 sit at the ends of the roads and each opens a website when you drive in. Black-outline sticker style, like a toy town map or a portfolio you explore by car.">
+<meta name="description" content="방향키로 차를 몰아 1 · 2 · 3번 건물로 들어가 보세요.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <h1>Let's Drive!</h1>
+    <nav class="chips" id="chips" aria-label="목적지"></nav>
+  </header>
+
+  <main class="stage" id="stage">
+    <canvas id="world" role="img" aria-label="노란 지도 위 도로와 1, 2, 3번 건물, 그리고 운전하는 차"></canvas>
+    <section class="card" id="card" aria-live="polite" hidden>
+      <span class="num" id="cardNum">1</span>
+      <div class="txt">
+        <strong id="cardName"></strong>
+        <span id="cardDesc"></span>
+      </div>
+      <a class="go" id="enterBtn" href="#">들어가기 <kbd>Enter</kbd></a>
+      <span class="stamp" aria-hidden="true">준비 중</span>
+    </section>
+  </main>
+
+  <footer class="bottom">
+    <p class="keys">
+      <span><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> 운전</span>
+      <span><kbd>Enter</kbd> 들어가기</span>
+      <span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 바로 가기</span>
+      <span>건물을 클릭해도 자동으로 가요</span>
+    </p>
+    <div class="pad" id="pad" aria-label="방향 버튼">
+      <button type="button" data-dir="up" aria-label="위"><svg viewBox="0 0 24 24"><path d="M12 5 20 17H4z"/></svg></button>
+      <button type="button" data-dir="left" aria-label="왼쪽"><svg viewBox="0 0 24 24"><path d="M5 12 17 4v16z"/></svg></button>
+      <button type="button" data-dir="down" aria-label="아래"><svg viewBox="0 0 24 24"><path d="M12 19 4 7h16z"/></svg></button>
+      <button type="button" data-dir="right" aria-label="오른쪽"><svg viewBox="0 0 24 24"><path d="M19 12 7 20V4z"/></svg></button>
+    </div>
+  </footer>
+</div>
+
+<div class="iris" id="iris" hidden></div>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
