@@ -114,17 +114,17 @@ export class FX {
       for (let i = 0; i < 3; i++) this.sparks.push({ orbit: true, i, life: 0.7, max: 0.7, r: 9, rot: 0, x: c.x, y: c.y, fill: '#ffd23f' });
       for (let i = 0; i < 5; i++) this.puff(c.x + (Math.random() - 0.5) * 60, c.y - 40, (Math.random() - 0.5) * 120, -60 - Math.random() * 60, 8, 0.45);
     } else if (type === 'arrive') {
-      const b = BRANCH[e.id];
       const f = this.bfx[e.id];
-      const door = { x: b.endX, y: b.y - PLAZA_R + 10 };
       this.after(0.04, () => { f.sq.x = 0.14 * M; f.sq.v = 0; f.pop.v += 6 * M; f.wig.v += 9 * M; });
       this.after(0.06, () => {
         this.shake(0.3);
         if (!M) return;
         this.rings.push({ x: c.x, y: c.y + 10, life: 0.35, max: 0.35 });
+        // a ring of stars bursting out around the car, clear of the driver's face
         for (let i = 0; i < 10; i++) {
           const a = (i / 10) * TAU + Math.random() * 0.3;
-          this.sparks.push({ x: door.x, y: door.y - 60, vx: Math.cos(a) * 300, vy: Math.sin(a) * 300, life: 0.65, max: 0.65, r: 11, rot: Math.random() * 6, spin: 6 * (Math.random() < 0.5 ? -1 : 1) });
+          const cx = c.x, cy = c.y - 55;
+          this.sparks.push({ x: cx + Math.cos(a) * 60, y: cy + Math.sin(a) * 45, vx: Math.cos(a) * 480, vy: Math.sin(a) * 360, life: 0.65, max: 0.65, r: 13, rot: Math.random() * 6, spin: 6 * (Math.random() < 0.5 ? -1 : 1) });
         }
       });
     }
@@ -327,6 +327,7 @@ export class FX {
       else if (e.t < 0.45) { const k = easeInCubic((e.t - 0.11) / 0.34); y = b.y + 10 + (doorY - b.y - 10) * k; scale = 1 - 0.7 * k; }
       else hidden = true;
       x = b.endX;
+      if (!this.flip) facing = 'up'; // drive away from us, into the door
     }
     return { x, y, facing, pose: { sx: sx * scale, sy: sy * scale, rot, lift, ox, oy, hidden } };
   }

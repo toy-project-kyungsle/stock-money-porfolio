@@ -198,6 +198,7 @@ function frame(now) {
     iris.style.setProperty('--y', `${py}px`);
     iris.style.setProperty('--r', `${Math.max(0, (1 - fx.irisK) * maxR)}px`);
     iris.classList.toggle('fade', !fx.M);
+    iris.classList.toggle('shut', fx.M && fx.irisK >= 0.999); // no leftover rim dot once fully closed
     iris.style.opacity = fx.M ? 1 : fx.irisK;
   } else if (!iris.hidden) iris.hidden = true;
 
