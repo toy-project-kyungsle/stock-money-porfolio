@@ -1,6 +1,6 @@
 // Glue: input → Car (logic) → FX (feel) → Renderer (pixels), plus the DOM UI around the canvas.
 import { SITES, OPEN_IN_NEW_TAB } from './config.js';
-import { BRANCHES, BRANCH, PLAZA_R, plazaAt, scenery, buildingRect } from './world.js';
+import { BRANCHES, BRANCH, PLAZA_R, MAIN, WIDE_W, plazaAt, scenery, buildingRect, setLayout } from './world.js';
 import { Car } from './car.js';
 import { FX } from './fx.js';
 import { Renderer } from './render2d.js';
@@ -14,12 +14,37 @@ const SPRITES = [...FACINGS.map((f) => [f, `assets/car-${f}.png`]), ...FACINGS.m
 const imgs = await Promise.all(SPRITES.map(([, src]) => load(src)));
 const sprites = Object.fromEntries(SPRITES.map(([name], i) => [name, imgs[i]]));
 
+// Narrow screens (phones held upright) get the compact town: the full sketch is too wide to show any
+// building up close. Short landscape strips keep the wide town and follow the car (render2d.js).
+const layoutFor = () => {
+  const r = stage.getBoundingClientRect();
+  return r.width / (WIDE_W + 40) < 0.42 && r.height >= Math.min(420, r.width) ? 'compact' : 'wide';
+};
+setLayout(layoutFor());
+
 const scene = scenery();
 let fx;
 const car = new Car((type, e) => { fx.on(type, e); onCarEvent(type, e); });
 fx = new FX(car, scene);
 const R = new Renderer(canvas, sprites, scene);
-new ResizeObserver(() => R.resize()).observe(stage);
+
+// Rotating the phone (or resizing the window) can switch layouts: carry the car to the same spot on the
+// new map — the main road just moves, a branch stretches — and regrow the scenery.
+function relayout() {
+  const oldMain = MAIN.x;
+  const oldEnd = Object.fromEntries(BRANCHES.map((b) => [b.id, b.endX]));
+  if (!setLayout(layoutFor())) return;
+  const mapX = (x, y) => {
+    const b = BRANCHES.find((q) => Math.abs(q.y - y) < 0.5);
+    if (!b || Math.abs(x - oldMain) < 0.5) return x - oldMain + MAIN.x;
+    return MAIN.x + ((x - oldMain) / (oldEnd[b.id] - oldMain)) * (b.endX - MAIN.x);
+  };
+  if (car.corner) { car.x = car.corner.bx; car.y = car.corner.by; car.dir = car.corner.d2; car.corner = null; }
+  car.x = mapX(car.x, car.y);
+  Object.assign(scene, scenery());
+  fx.relayout(mapX);
+}
+new ResizeObserver(() => { relayout(); R.resize(); }).observe(stage);
 R.resize();
 
 // ── UI: destination chips, hidden links, live region ──
