@@ -1,20 +1,21 @@
 // World layout + road graph. Renderer-agnostic, in world units (y grows downward).
 // For a future 3D version, read (x, y) as (x, z) on the ground plane — nothing here knows about pixels.
 
-export const WORLD = { w: 1600, h: 1480 };
+export const WORLD = { w: 1600, h: 1690 };
 export const ROAD_W = 100;
 export const PLAZA_R = 82;
-export const MAIN = { x: 800, top: 200, bottom: 1380, capTop: 96, capBottom: 1430 };
+export const MAIN = { x: 800, top: 200, bottom: 1590, capTop: 96, capBottom: 1640 };
 export const START = { x: MAIN.x, y: MAIN.bottom };
 
-// Five destinations, alternating sides as in the sketch: 1 lower-left, 2 right, 3 left, 4 right, 5 top-left.
+// Six destinations, alternating sides as in the sketch: odd numbers on the left, even on the right, 1 at the bottom.
 // 210 between junctions leaves 420 between buildings on the same side, room for the tallest one.
 export const BRANCHES = [
-  { id: 1, y: 1170, dir: -1, endX: 330, kind: 'school' },
-  { id: 2, y: 960, dir: 1, endX: 1270, kind: 'office' },
-  { id: 3, y: 750, dir: -1, endX: 330, kind: 'library' },
-  { id: 4, y: 540, dir: 1, endX: 1270, kind: 'reader' },
-  { id: 5, y: 330, dir: -1, endX: 330, kind: 'notes' },
+  { id: 1, y: 1380, dir: -1, endX: 330, kind: 'school' },
+  { id: 2, y: 1170, dir: 1, endX: 1270, kind: 'office' },
+  { id: 3, y: 960, dir: -1, endX: 330, kind: 'hanok' },
+  { id: 4, y: 750, dir: 1, endX: 1270, kind: 'library' },
+  { id: 5, y: 540, dir: -1, endX: 330, kind: 'reader' },
+  { id: 6, y: 330, dir: 1, endX: 1270, kind: 'notes' },
 ];
 export const BRANCH = Object.fromEntries(BRANCHES.map((b) => [b.id, b]));
 
@@ -102,7 +103,7 @@ const roadRects = () => [
   [MAIN.x - ROAD_W / 2, MAIN.capTop - 60, MAIN.x + ROAD_W / 2, MAIN.capBottom],
   ...BRANCHES.map((b) => [Math.min(MAIN.x, b.endX) - PLAZA_R, b.y - PLAZA_R, Math.max(MAIN.x, b.endX) + PLAZA_R, b.y + PLAZA_R]),
 ];
-export const BUILDING_SIZE = { school: [240, 222], office: [244, 236], library: [250, 192], reader: [224, 206], notes: [190, 200] };
+export const BUILDING_SIZE = { school: [240, 222], office: [244, 236], hanok: [256, 200], library: [250, 192], reader: [224, 206], notes: [190, 200] };
 export const buildingRect = (b) => {
   const [w, h] = BUILDING_SIZE[b.kind];
   const base = b.y - PLAZA_R + 22;

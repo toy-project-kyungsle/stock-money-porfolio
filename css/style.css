@@ -173,7 +173,7 @@ kbd {
   .pad { display: grid; }
   .go kbd, .ch-keys { display: none; }
 }
-/* small screens: the five chips sit in one row you can swipe sideways */
+/* small screens: the chips sit in one row you can swipe sideways */
 @media (max-width: 600px), (pointer: coarse) and (max-height: 500px) {
   .chips {
     flex: 1 1 260px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;

@@ -365,7 +365,7 @@ function fitText(ctx, text, max, size) {
   while (s > 12 && ctx.measureText(text).width > max) { s -= 1; ctx.font = `${s}px ${FONT}`; }
 }
 
-// ── the five buildings: drawn around their door at (0, 0), bottom centre, rising to -h ──
+// ── the buildings: drawn around their door at (0, 0), bottom centre, rising to -h ──
 const win = (ctx, x, y, w, h, lit, r = 6) => outlined(ctx, () => { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }, lit ? BG : PAPER, LW2);
 const knob = (ctx, x, y) => { ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(x, y, 4, 0, 7); ctx.fill(); };
 function line(ctx, pts, lw = LW2) {
@@ -422,7 +422,67 @@ const BUILDINGS = {
     line(ctx, [[-12, -30], [12, -30]], 4);
   },
 
-  // 3 · 경희대 도서관 — columns, a pediment with an open book, front steps
+  // 3 · 홍부네 집 — a thatched cottage ("홍부가 기가막혀" is a pun on 흥부가): Heungbu's gourds
+  // on the straw roof and a map pin for the site visits, lattice doors and windows on a stone base
+  hanok(ctx, b, lit) {
+    // stone base, with a step up to the door
+    outlined(ctx, () => { ctx.beginPath(); ctx.rect(-112, -20, 224, 20); });
+    line(ctx, [[-70, -20], [-70, 0]], 2); line(ctx, [[-36, -20], [-36, 0]], 2); line(ctx, [[36, -20], [36, 0]], 2); line(ctx, [[70, -20], [70, 0]], 2);
+    // earthen wall between wooden posts
+    outlined(ctx, () => { ctx.beginPath(); ctx.rect(-98, -104, 196, 84); });
+    for (const x of [-98, -38, 30, 88]) outlined(ctx, () => { ctx.beginPath(); ctx.rect(x, -104, 10, 84); }, PAPER, LW2);
+    // lattice windows and the lattice door
+    for (const wx of [-78, 46]) {
+      win(ctx, wx, -88, 34, 34, lit, 3);
+      line(ctx, [[wx + 17, -88], [wx + 17, -54]], 1.8);
+      line(ctx, [[wx, -71], [wx + 34, -71]], 1.8);
+    }
+    outlined(ctx, () => { ctx.beginPath(); ctx.rect(-24, -92, 48, 92); }, lit ? BG : PAPER);
+    ctx.strokeStyle = INK; ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    for (const x of [-8, 8]) { ctx.moveTo(x, -92); ctx.lineTo(x, -24); }
+    for (let y = -76; y < -24; y += 16) { ctx.moveTo(-24, y); ctx.lineTo(24, y); }
+    ctx.stroke();
+    line(ctx, [[-24, -24], [24, -24]], 2.6);
+    knob(ctx, 0, -40);
+    // a round straw roof, tied down with rope
+    const roof = () => {
+      ctx.beginPath();
+      ctx.moveTo(-132, -96);
+      ctx.bezierCurveTo(-128, -150, -74, -170, 0, -170);
+      ctx.bezierCurveTo(74, -170, 128, -150, 132, -96);
+      ctx.quadraticCurveTo(66, -88, 0, -92);
+      ctx.quadraticCurveTo(-66, -88, -132, -96);
+      ctx.closePath();
+    };
+    outlined(ctx, roof, SHADE);
+    ctx.save(); roof(); ctx.clip();
+    ctx.strokeStyle = INK; ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    for (const k of [0.3, 0.62]) { ctx.moveTo(-132, -96 - k * 46); ctx.bezierCurveTo(-90, -96 - k * 92, 90, -96 - k * 92, 132, -96 - k * 46); }
+    for (const x of [-84, -42, 0, 42, 84]) { ctx.moveTo(x * 1.05, -92); ctx.quadraticCurveTo(x * 0.92, -140, x * 0.7, -175); }
+    ctx.stroke();
+    ctx.restore();
+    // the gourds on the ridge, on a curly vine with a leaf
+    line(ctx, [[-54, -166], [-30, -178], [-6, -172], [16, -180], [38, -168]], 2.4);
+    outlined(ctx, () => { ctx.beginPath(); ctx.ellipse(-2, -186, 11, 7, -0.5, 0, 7); }, lit ? BG : PAPER, 2.2);
+    for (const [gx, gy, r] of [[-42, -186, 25], [34, -181, 19]]) {
+      outlined(ctx, () => { ctx.beginPath(); ctx.ellipse(gx, gy, r, r * 0.86, 0, 0, 7); }, PAPER, LW2);
+      line(ctx, [[gx, gy - r * 0.86], [gx + 3, gy - r * 0.86 - 7]], 2.6);
+      ctx.strokeStyle = INK; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(gx + r * 0.28, gy - r * 0.18, r * 0.42, -1.2, 0.1); ctx.stroke();
+    }
+    // the map pin: "we went to see it"
+    ctx.save();
+    ctx.translate(92, -150);
+    ctx.rotate(0.18);
+    outlined(ctx, () => { ctx.beginPath(); ctx.arc(0, -16, 13, Math.PI * 0.8, Math.PI * 0.2); ctx.lineTo(0, 6); ctx.closePath(); }, lit ? BG : INK, LW2);
+    outlined(ctx, () => { ctx.beginPath(); ctx.arc(0, -17, 5, 0, 7); }, PAPER, 2);
+    ctx.restore();
+    plate(ctx, b, -110, 150);
+  },
+
+  // 4 · 경희대 도서관 — columns, a pediment with an open book, front steps
   library(ctx, b, lit) {
     outlined(ctx, () => { ctx.beginPath(); ctx.rect(-104, -138, 208, 114); });
     outlined(ctx, () => { ctx.beginPath(); ctx.moveTo(-124, -150); ctx.lineTo(0, -192); ctx.lineTo(124, -150); ctx.closePath(); });
@@ -444,7 +504,7 @@ const BUILDINGS = {
     plate(ctx, b, -143, 200);
   },
 
-  // 4 · 월부 서재 — a reading house roofed with a big open book, shelves in the windows
+  // 5 · 월부 서재 — a reading house roofed with a big open book, shelves in the windows
   reader(ctx, b, lit) {
     outlined(ctx, () => { ctx.beginPath(); ctx.rect(-94, -120, 188, 120); });
     const roof = () => { ctx.beginPath(); ctx.moveTo(-112, -112); ctx.lineTo(0, -198); ctx.lineTo(112, -112); ctx.closePath(); };
@@ -472,7 +532,7 @@ const BUILDINGS = {
     plate(ctx, b, -134, 150);
   },
 
-  // 5 · 노트 서재 — a spiral notebook standing up, with a pencil leaning on it
+  // 6 · 노트 서재 — a spiral notebook standing up, with a pencil leaning on it
   notes(ctx, b, lit) {
     outlined(ctx, () => { ctx.beginPath(); ctx.roundRect(-82, -190, 164, 190, [12, 12, 0, 0]); });
     ctx.save();
