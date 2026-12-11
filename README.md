@@ -2,7 +2,7 @@
 
 노란 지도 위에서 차를 몰고 다니다가 1~5번 건물로 들어가면 각각의 웹사이트로 이동하는 인터랙티브 허브 페이지입니다.
 
-배포 주소: https://toy-project-kyungsle.github.io/stock-money-porfolio/ (`gh-pages` 브랜치)
+배포 주소: https://toy-project-kyungsle.github.io/stock-money-porfolio/ (`main` 브랜치에 합치면 GitHub Pages로 자동 배포돼요)
 
 | 번호 | 건물 | 연결된 사이트 |
 |---|---|---|
