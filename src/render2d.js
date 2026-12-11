@@ -1,6 +1,6 @@
 // Canvas 2D presentation layer. Draws whatever state main.js hands it; owns no game logic.
 // A future Three.js renderer can replace this file and keep world.js / car.js / fx.js.
-import { WORLD, ROAD_W, PLAZA_R, MAIN, BRANCHES, BUILDING_SIZE, POND, signFor } from './world.js';
+import { WORLD, ROAD_W, PLAZA_R, MAIN, BRANCHES, BUILDING_SIZE, POND, signFor, LAYOUT } from './world.js';
 import { SITES } from './config.js';
 
 const INK = '#161616', PAPER = '#ffffff', BG = '#ffd23f', SHADE = '#e9b300', TUFT = '#c99a00';
@@ -30,10 +30,11 @@ export class Renderer {
     this.dpr = Math.min(window.devicePixelRatio || 1, 2.5);
     this.c.width = Math.round(this.w * this.dpr);
     this.c.height = Math.round(this.h * this.dpr);
-    // Phones: follow the car up close. Wider screens: always show the whole width, and if the
-    // map is taller than the screen, pan up and down with the car instead of shrinking it.
+    // Show the whole width of the town, and if the map is taller than the screen, pan up and down with
+    // the car instead of shrinking it. Portrait phones get the narrow 'compact' town (main.js picks it),
+    // so this holds there too; only short landscape screens follow the car up close.
     const fw = this.w / (WORLD.w + 40), fh = this.h / (WORLD.h + 30);
-    this.follow = fw < 0.42 || this.h < 420;
+    this.follow = LAYOUT === 'wide' && (fw < 0.42 || this.h < 420);
     this.base = this.follow ? 0.62 : Math.max(Math.min(fw, fh), Math.min(0.52, fw));
     this.buildStatic();
   }

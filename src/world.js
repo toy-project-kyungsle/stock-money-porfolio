@@ -70,6 +70,27 @@ export function plazaAt(p, r = 40) {
 
 export const POND = { x: 1290, y: MAIN.bottom - 85, rx: 160, ry: 72 };
 
+// ── Layouts ──
+// 'wide' is the sketch as drawn. 'compact' is for narrow portrait screens (phones): the branches are
+// shorter, so the whole width of the town fits the screen and you see the buildings, not just road.
+// Only x changes; switching mutates these objects in place, so every module keeps the same references.
+const LAYOUTS = {
+  wide: { w: 1600, main: 800, reach: 470, pond: [490, 160, 72] },
+  compact: { w: 880, main: 440, reach: 255, pond: [262, 112, 56] },
+};
+export const WIDE_W = LAYOUTS.wide.w;
+export let LAYOUT = 'wide';
+export function setLayout(name) {
+  const L = LAYOUTS[name];
+  if (!L || name === LAYOUT) return false;
+  LAYOUT = name;
+  WORLD.w = L.w;
+  MAIN.x = START.x = L.main;
+  for (const b of BRANCHES) b.endX = L.main + b.dir * L.reach;
+  [POND.x, POND.rx, POND.ry] = [L.main + L.pond[0], L.pond[1], L.pond[2]];
+  return true;
+}
+
 // ── Scenery placement (deterministic) ─────────────────────────
 export function rng(seed) {
   let s = seed % 2147483647;

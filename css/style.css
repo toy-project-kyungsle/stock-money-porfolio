@@ -189,6 +189,19 @@ kbd {
   .card .txt span { display: none; }
 }
 
+/* very narrow or short phones (iPhone SE): a tighter chooser that still fits inside the map */
+@media (max-width: 360px), (pointer: coarse) and (max-height: 600px) {
+  .chooser { width: calc(100% - 20px); padding: 10px; }
+  .ch-head { margin-bottom: 8px; }
+  .ch-head .num { width: 36px; height: 36px; font-size: 20px; }
+  .ch-head strong { font-size: 18px; }
+  .opts { gap: 6px; }
+  .opt { gap: 10px; padding: 5px 10px 5px 5px; }
+  .opt i { width: 34px; height: 34px; font-size: 18px; }
+  .opt span { min-width: 0; }
+  .opt small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+
 .iris {
   position: fixed; inset: 0; z-index: 10; pointer-events: none;
   --r: 150vmax; --x: 50%; --y: 50%;

@@ -506,6 +506,16 @@ export class FX {
     };
   }
 
+  // The town switched layouts (main.js): effects in flight were placed for the old map, so drop them,
+  // keep a rocket on course for its building, and snap the camera instead of sweeping across.
+  relayout(mapX) {
+    this.puffs = []; this.sparks = []; this.rings = []; this.lines = []; this.skids = [];
+    this.skA = this.skB = null;
+    const h = this.hop;
+    if (h) { h.ax = mapX(h.ax, h.ay); h.bx = h.b.endX; h.cam0 = null; }
+    this.camInit = false;
+  }
+
   lockDoor(id) { this.bfx[id].lockT = 0; this.bfx[id].wig.v += 6 * this.M; }
 
   // ── camera ──
