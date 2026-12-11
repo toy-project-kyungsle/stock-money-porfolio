@@ -1,0 +1,43 @@
+// ─────────────────────────────────────────────────────────────
+//  여기만 고치면 됩니다 — 각 건물(1~5)에 연결할 웹사이트
+//  name: 건물 간판·버튼에 나오는 이름 (짧을수록 예뻐요)
+//  desc: 도착하면 뜨는 카드의 한 줄 설명
+//  url : 들어가면 열리는 주소. 비어 있으면 "준비 중" 도장이 찍혀요.
+//  choices: 여러 사이트 중에 고르게 하려면 url 대신 이걸 쓰세요.
+//           도착하면 가운데에 작은 창이 떠요.
+// ─────────────────────────────────────────────────────────────
+export const SITES = {
+  1: {
+    name: '월부 학교',
+    desc: '당신이 부자가 되는 곳, 월급쟁이부자들',
+    url: 'https://weolbu.com/',
+  },
+  2: {
+    name: '시세 복덕방',
+    desc: '실거래가 · 시세 · 빅데이터, 창구를 골라요',
+    title: '어느 창구로 갈까요?',
+    choices: [
+      { name: '호갱노노', desc: '실거래가부터 집 구하기까지', url: 'https://hogangnono.com/' },
+      { name: '아실', desc: '아파트 실거래가 · 분양 · 입주물량', url: 'https://asil.kr/' },
+      { name: '부동산지인', desc: '빅데이터로 보는 아파트 · 지역 분석', url: 'https://aptgin.com/' },
+    ],
+  },
+  3: {
+    name: '경희대 도서관',
+    desc: '경희대학교 전자책도서관',
+    url: 'https://khu.bookcube.biz/FxLibrary/index/',
+  },
+  4: {
+    name: '월부 서재',
+    desc: '월부 아티클 서재 · 비밀번호로 열려요',
+    url: 'https://toy-project-kyungsle.github.io/weolbu-reader/',
+  },
+  5: {
+    name: '노트 서재',
+    desc: '나만의 노트 서재 · 비밀번호로 열려요',
+    url: 'https://toy-project-kyungsle.github.io/notes-reader/',
+  },
+};
+
+// true 로 바꾸면 새 탭으로 열립니다.
+export const OPEN_IN_NEW_TAB = false;
