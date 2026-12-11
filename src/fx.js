@@ -380,6 +380,12 @@ export class FX {
       // keep the car centred in the part of the stage the arrival card doesn't cover
       ty += (R.insetBottom || 0) / 2 / (R.base * tz);
       if (!M) rate = 8;
+    } else {
+      // whole-width view: when the map is taller than the screen, glide along with the car
+      // (the clamp below turns this into a fixed overview whenever everything fits)
+      tx = c.x;
+      ty = c.y - 70 + (R.insetBottom || 0) / 2 / R.base;
+      rate = M ? 2.6 : 8;
     }
     const a = this.camInit ? 1 - Math.exp(-rate * dt) : 1;
     const e = this.enter;

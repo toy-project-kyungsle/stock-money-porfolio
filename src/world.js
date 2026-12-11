@@ -1,17 +1,20 @@
 // World layout + road graph. Renderer-agnostic, in world units (y grows downward).
 // For a future 3D version, read (x, y) as (x, z) on the ground plane — nothing here knows about pixels.
 
-export const WORLD = { w: 1600, h: 1100 };
+export const WORLD = { w: 1600, h: 1480 };
 export const ROAD_W = 100;
 export const PLAZA_R = 82;
-export const MAIN = { x: 800, top: 200, bottom: 990, capTop: 96, capBottom: 1040 };
+export const MAIN = { x: 800, top: 200, bottom: 1380, capTop: 96, capBottom: 1430 };
 export const START = { x: MAIN.x, y: MAIN.bottom };
 
-// The three destinations from the sketch: 1 lower-left, 2 middle-right, 3 upper-left.
+// Five destinations, alternating sides as in the sketch: 1 lower-left, 2 right, 3 left, 4 right, 5 top-left.
+// 210 between junctions leaves 420 between buildings on the same side, room for the tallest one.
 export const BRANCHES = [
-  { id: 1, y: 780, dir: -1, endX: 330, kind: 'shop' },
-  { id: 2, y: 560, dir: 1, endX: 1270, kind: 'house' },
-  { id: 3, y: 330, dir: -1, endX: 330, kind: 'tower' },
+  { id: 1, y: 1170, dir: -1, endX: 330, kind: 'school' },
+  { id: 2, y: 960, dir: 1, endX: 1270, kind: 'office' },
+  { id: 3, y: 750, dir: -1, endX: 330, kind: 'library' },
+  { id: 4, y: 540, dir: 1, endX: 1270, kind: 'reader' },
+  { id: 5, y: 330, dir: -1, endX: 330, kind: 'notes' },
 ];
 export const BRANCH = Object.fromEntries(BRANCHES.map((b) => [b.id, b]));
 
@@ -65,6 +68,8 @@ export function plazaAt(p, r = 40) {
   return null;
 }
 
+export const POND = { x: 1290, y: MAIN.bottom - 85, rx: 160, ry: 72 };
+
 // ── Scenery placement (deterministic) ─────────────────────────
 export function rng(seed) {
   let s = seed % 2147483647;
@@ -76,7 +81,7 @@ const roadRects = () => [
   [MAIN.x - ROAD_W / 2, MAIN.capTop - 60, MAIN.x + ROAD_W / 2, MAIN.capBottom],
   ...BRANCHES.map((b) => [Math.min(MAIN.x, b.endX) - PLAZA_R, b.y - PLAZA_R, Math.max(MAIN.x, b.endX) + PLAZA_R, b.y + PLAZA_R]),
 ];
-export const BUILDING_SIZE = { shop: [230, 150], house: [210, 190], tower: [170, 230] };
+export const BUILDING_SIZE = { school: [240, 222], office: [244, 236], library: [250, 192], reader: [224, 206], notes: [190, 200] };
 export const buildingRect = (b) => {
   const [w, h] = BUILDING_SIZE[b.kind];
   const base = b.y - PLAZA_R + 22;
@@ -92,8 +97,8 @@ export function scenery() {
     ...BRANCHES.map(buildingRect),
     ...BRANCHES.map((b) => { const s = signFor(b); return [s.x - 70, s.y - 110, s.x + 70, s.y + 20]; }),
     [MAIN.x - 150, 20, MAIN.x + 150, 190], // barricade
-    [MAIN.x + 40, 930, MAIN.x + 150, 1090], // start flag
-    [1110, 800, 1470, 1010], // pond
+    [MAIN.x + 40, MAIN.bottom - 60, MAIN.x + 150, MAIN.bottom + 100], // start flag
+    [POND.x - 180, POND.y - 105, POND.x + 180, POND.y + 105], // pond
   ];
   const hit = (box) => blocked.some((q) => box[0] < q[2] && box[2] > q[0] && box[1] < q[3] && box[3] > q[1]);
   const trees = [];
@@ -120,4 +125,4 @@ export function scenery() {
   return { trees, tufts };
 }
 
-export const POND = { x: 1290, y: 905, rx: 160, ry: 72 };
+

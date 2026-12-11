@@ -32,12 +32,14 @@ const links = document.createElement('nav');
 links.className = 'sr-only';
 links.setAttribute('aria-label', '웹사이트 바로가기');
 for (const b of BRANCHES) {
-  const site = SITES[b.id];
-  if (!site?.url) continue;
-  const a = document.createElement('a');
-  a.href = site.url;
-  a.textContent = `${b.id}. ${site.name}`;
-  links.append(a);
+  const site = SITES[b.id] || {};
+  const list = site.choices || (site.url ? [{ url: site.url }] : []);
+  for (const c of list) {
+    const a = document.createElement('a');
+    a.href = c.url;
+    a.textContent = `${b.id}. ${site.name}${c.name ? ` — ${c.name}` : ''}`;
+    links.append(a);
+  }
 }
 document.body.append(links);
 const live = document.createElement('p');
@@ -48,7 +50,7 @@ const say = (t) => { live.textContent = t; };
 
 function goTo(b) {
   if (fx.enter) return;
-  if (plazaAt(car) === b && !car.corner) { fx.on('arrive', { id: b.id }); return; }
+  if (plazaAt(car) === b && !car.corner) { fx.on('arrive', { id: b.id }); present(b.id); return; }
   car.goTo(b);
   held.length = 0;
 }
@@ -59,8 +61,18 @@ const held = [];
 const press = (d) => { if (fx.enter) return; if (!held.includes(d)) held.push(d); car.blockKey = null; };
 const release = (d) => { const i = held.indexOf(d); if (i >= 0) held.splice(i, 1); };
 
+const DIGIT = new RegExp(`^(Digit|Numpad)[1-${BRANCHES.length}]$`);
 addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
+  // while the chooser is up: ↑↓ pick, Enter goes in, Esc closes; ←→ and digits still drive away
+  if (chooserFor) {
+    const step = { ArrowUp: -1, KeyW: -1, ArrowDown: 1, KeyS: 1 }[e.code];
+    if (step) { e.preventDefault(); select(sel + step); return; }
+    if (e.code === 'Escape') { e.preventDefault(); closeChooser(true); return; }
+    if ((e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') && !e.target.closest?.('button, a')) {
+      e.preventDefault(); choose(sel); return;
+    }
+  }
   const d = KEYS[e.code];
   if (d) { e.preventDefault(); if (!e.repeat) press(d); return; }
   // Enter goes into the building you're parked at — unless focus sits on a control that means something else
@@ -69,7 +81,7 @@ addEventListener('keydown', (e) => {
   if ((e.code === 'Enter' || e.code === 'Space' || e.code === 'NumpadEnter') && (!onControl || chipHere) && here) {
     e.preventDefault();
     enter(BRANCH[here]);
-  } else if (/^Digit[1-3]$|^Numpad[1-3]$/.test(e.code)) {
+  } else if (DIGIT.test(e.code)) {
     goTo(BRANCH[e.code.slice(-1)]);
   }
 });
@@ -97,15 +109,25 @@ canvas.addEventListener('pointermove', (e) => { hover = pick(e)?.id ?? null; can
 canvas.addEventListener('pointerleave', () => { hover = null; canvas.classList.remove('hot'); });
 canvas.addEventListener('click', (e) => { const b = pick(e); if (b) goTo(b); });
 
-// ── arrival card ──
-let here = null, cardFor = null, cardTimer = 0;
+// ── arrival: a card at the bottom, or the chooser window for a building with several sites ──
+let here = null, shownFor = null, arriveT = 0, cardFor = null;
 const enterBtn = $('enterBtn');
+function present(id) {
+  shownFor = id;
+  if (SITES[id]?.choices?.length) { hideCard(); openChooser(id); } else showCard(id);
+}
+function dismiss() {
+  shownFor = null;
+  hideCard();
+  closeChooser(false);
+}
 function showCard(id) {
   const site = SITES[id] || {};
   cardFor = id;
   $('cardNum').textContent = id;
   $('cardName').textContent = site.name || `${id}번`;
   $('cardDesc').textContent = site.desc || '';
+  $('enterLabel').textContent = site.choices ? '고르기' : '들어가기';
   enterBtn.href = site.url || '#';
   enterBtn.target = OPEN_IN_NEW_TAB && site.url ? '_blank' : '';
   card.classList.remove('out', 'locked');
@@ -118,14 +140,69 @@ function hideCard() {
 }
 enterBtn.addEventListener('click', (e) => {
   // modifier / middle clicks fall through to the real link
-  if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return;
+  if ((e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) && SITES[cardFor]?.url) return;
   e.preventDefault();
   if (cardFor) enter(BRANCH[cardFor]);
 });
 
-function enter(b) {
+// ── chooser ──
+const chooser = $('chooser'), opts = $('opts');
+let chooserFor = null, sel = 0;
+function openChooser(id) {
+  const site = SITES[id];
+  chooserFor = id;
+  $('chooserNum').textContent = id;
+  $('chooserTitle').textContent = site.title || '어디로 갈까요?';
+  opts.replaceChildren();
+  site.choices.forEach((c, i) => {
+    const a = document.createElement('a');
+    a.className = 'opt';
+    a.href = c.url;
+    if (OPEN_IN_NEW_TAB) a.target = '_blank';
+    a.innerHTML = '<i aria-hidden="true"></i><span><b></b><small></small></span><em aria-hidden="true">→</em>';
+    a.querySelector('i').textContent = c.name.slice(0, 1);
+    a.querySelector('b').textContent = c.name;
+    a.querySelector('small').textContent = c.desc || '';
+    a.style.animationDelay = `${0.06 + i * 0.05}s`;
+    a.addEventListener('pointerenter', () => select(i));
+    a.addEventListener('focus', () => select(i));
+    a.addEventListener('click', (e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return; // real link: new tab
+      e.preventDefault();
+      choose(i);
+    });
+    opts.append(a);
+  });
+  select(0);
+  chooser.classList.remove('out');
+  chooser.hidden = false;
+  say(`${id}번 ${site.name}. ${site.choices.map((c) => c.name).join(', ')} 중에 골라요. 위아래 화살표로 고르고 Enter로 들어가요.`);
+}
+function closeChooser(backToCard) {
+  const id = chooserFor;
+  if (!id) return;
+  chooserFor = null;
+  chooser.classList.add('out');
+  setTimeout(() => { if (chooser.classList.contains('out')) chooser.hidden = true; }, 150);
+  if (backToCard && here === id) showCard(id);
+}
+function select(i) {
+  const n = opts.children.length;
+  if (!n) return;
+  sel = (i + n) % n;
+  [...opts.children].forEach((el, k) => el.classList.toggle('sel', k === sel));
+}
+function choose(i) {
+  const id = chooserFor;
+  const c = SITES[id]?.choices?.[i];
+  if (!c) return;
+  enter(BRANCH[id], c.url);
+}
+$('chooserClose').addEventListener('click', () => closeChooser(true));
+
+function enter(b, url = SITES[b.id]?.url) {
   if (fx.enter) return;
-  const url = SITES[b.id]?.url;
+  if (!url && SITES[b.id]?.choices?.length) { openChooser(b.id); hideCard(); return; }
   if (!url) {
     fx.lockDoor(b.id);
     card.classList.remove('locked');
@@ -137,6 +214,7 @@ function enter(b) {
   if (OPEN_IN_NEW_TAB) { window.open(url, '_blank', 'noopener'); return; }
   held.length = 0;
   hideCard();
+  closeChooser(false);
   fx.startEnter(b, url, () => location.assign(url));
 }
 
@@ -145,13 +223,13 @@ addEventListener('pageshow', (e) => {
   if (!e.persisted) return;
   fx.enter = null;
   fx.irisK = 1;
-  cardFor = null;
+  shownFor = null;
 });
 
 function onCarEvent(type, e) {
   if (type === 'arrive') {
     const site = SITES[e.id] || {};
-    say(`${e.id}번 ${site.name || ''}에 도착했어요. Enter를 누르면 들어가요.`);
+    if (!site.choices) say(`${e.id}번 ${site.name || ''}에 도착했어요. Enter를 누르면 들어가요.`);
   }
 }
 
@@ -168,12 +246,12 @@ function frame(now) {
 
   const parked = !car.corner && !fx.enter ? plazaAt(car, 30) : null;
   here = parked && car.v < 60 ? parked.id : null;
-  if (here && (here !== cardFor || card.classList.contains('out'))) {
-    cardTimer += dt;
-    if (cardTimer > 0.22 || card.hidden === false) { showCard(here); cardTimer = 0; }
+  if (here && here !== shownFor) {
+    arriveT += dt;
+    if (arriveT > 0.22) { arriveT = 0; present(here); }
   } else if (!here) {
-    cardTimer = 0;
-    if (!fx.enter) hideCard();
+    arriveT = 0;
+    if (shownFor && !fx.enter) dismiss();
   }
   const target = car.dest && car.dest !== 'start' ? car.dest.id : here;
   for (const el of chips.children) el.classList.toggle('on', +el.dataset.id === target);

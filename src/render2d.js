@@ -27,9 +27,11 @@ export class Renderer {
     this.dpr = Math.min(window.devicePixelRatio || 1, 2.5);
     this.c.width = Math.round(this.w * this.dpr);
     this.c.height = Math.round(this.h * this.dpr);
-    const fit = Math.min(this.w / (WORLD.w + 40), this.h / (WORLD.h + 30));
-    this.follow = fit < 0.5;
-    this.base = this.follow ? 0.62 : fit;
+    // Phones: follow the car up close. Wider screens: always show the whole width, and if the
+    // map is taller than the screen, pan up and down with the car instead of shrinking it.
+    const fw = this.w / (WORLD.w + 40), fh = this.h / (WORLD.h + 30);
+    this.follow = fw < 0.42 || this.h < 420;
+    this.base = this.follow ? 0.62 : Math.max(Math.min(fw, fh), Math.min(0.52, fw));
     this.buildStatic();
   }
 
@@ -311,7 +313,7 @@ function drawBarricade(ctx, wob = 0) {
   ctx.strokeStyle = INK; ctx.lineWidth = LW; plank(); ctx.stroke();
   outlined(ctx, () => { ctx.beginPath(); ctx.roundRect(-52, -104, 104, 36, 10); }, PAPER, LW2);
   ctx.fillStyle = INK; ctx.font = `22px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText('준비 중', 0, -85);
+  ctx.fillText('공사 중', 0, -85);
   ctx.restore();
 }
 
@@ -342,67 +344,162 @@ function fitText(ctx, text, max, size) {
   while (s > 12 && ctx.measureText(text).width > max) { s -= 1; ctx.font = `${s}px ${FONT}`; }
 }
 
+// ── the five buildings: drawn around their door at (0, 0), bottom centre, rising to -h ──
+const win = (ctx, x, y, w, h, lit, r = 6) => outlined(ctx, () => { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }, lit ? BG : PAPER, LW2);
+const knob = (ctx, x, y) => { ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(x, y, 4, 0, 7); ctx.fill(); };
+function line(ctx, pts, lw = LW2) {
+  ctx.strokeStyle = INK; ctx.lineWidth = lw;
+  ctx.beginPath();
+  pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.stroke();
+}
+
+const BUILDINGS = {
+  // 1 · 월부 학교 — a schoolhouse with a clock tower
+  school(ctx, b, lit) {
+    outlined(ctx, () => { ctx.beginPath(); ctx.rect(-34, -190, 68, 64); });
+    outlined(ctx, () => { ctx.beginPath(); ctx.moveTo(-46, -186); ctx.lineTo(0, -222); ctx.lineTo(46, -186); ctx.closePath(); });
+    outlined(ctx, () => { ctx.beginPath(); ctx.arc(0, -160, 17, 0, 7); }, lit ? BG : PAPER, LW2);
+    line(ctx, [[0, -171], [0, -160], [9, -155]], 2.6);
+    outlined(ctx, () => { ctx.beginPath(); ctx.rect(-112, -120, 224, 120); });
+    outlined(ctx, () => { ctx.beginPath(); ctx.rect(-122, -134, 244, 18); });
+    for (const x of [-100, -66, 40, 74]) for (const y of [-102, -56]) win(ctx, x, y, 26, 26, lit, 5);
+    outlined(ctx, () => { ctx.beginPath(); ctx.roundRect(-26, -68, 52, 68, [10, 10, 0, 0]); });
+    line(ctx, [[0, -68], [0, 0]], 3);
+    knob(ctx, -8, -34); knob(ctx, 8, -34);
+    plate(ctx, b, -124, 170);
+  },
+
+  // 2 · 시세 복덕방 — a corner estate agent: black sign, windows papered with listings, a price chart on the roof
+  office(ctx, b, lit, time) {
+    line(ctx, [[-30, -190], [-30, -204]]);
+    line(ctx, [[30, -190], [30, -204]]);
+    outlined(ctx, () => { ctx.beginPath(); ctx.roundRect(-48, -236, 96, 36, 8); });
+    const w = Math.sin(time * 2.2) * 1.6;
+    line(ctx, [[-36, -208], [-18, -217 + w], [-2, -212], [16, -224 - w], [31, -228]], 3);
+    ctx.fillStyle = INK;
+    ctx.beginPath(); ctx.moveTo(40, -230); ctx.lineTo(31, -222.5); ctx.lineTo(28.8, -232.5); ctx.closePath(); ctx.fill();
+    outlined(ctx, () => { ctx.beginPath(); ctx.rect(-112, -152, 224, 152); });
+    outlined(ctx, () => { ctx.beginPath(); ctx.roundRect(-122, -196, 244, 50, 8); }, INK);
+    const name = SITES[b.id]?.name || '';
+    fitText(ctx, name, 206, 30);
+    ctx.fillStyle = BG;
+    ctx.fillText(name, 0, -170);
+    for (const wx of [-100, 32]) {
+      win(ctx, wx, -126, 68, 96, lit, 6);
+      for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {
+        const sx = wx + 7 + i * 29, sy = -118 + j * 42;
+        ctx.fillStyle = PAPER; ctx.strokeStyle = INK; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.rect(sx, sy, 25, 34); ctx.fill(); ctx.stroke();
+        line(ctx, [[sx + 5, sy + 14], [sx + 12.5, sy + 7], [sx + 20, sy + 14]], 2);
+        ctx.strokeRect(sx + 8, sy + 14, 9, 7);
+        line(ctx, [[sx + 5, sy + 27], [sx + 20, sy + 27]], 1.6);
+      }
+    }
+    outlined(ctx, () => { ctx.beginPath(); ctx.rect(-24, -102, 48, 102); });
+    win(ctx, -16, -92, 32, 46, lit, 4);
+    line(ctx, [[-12, -30], [12, -30]], 4);
+  },
+
+  // 3 · 경희대 도서관 — columns, a pediment with an open book, front steps
+  library(ctx, b, lit) {
+    outlined(ctx, () => { ctx.beginPath(); ctx.rect(-104, -138, 208, 114); });
+    outlined(ctx, () => { ctx.beginPath(); ctx.moveTo(-124, -150); ctx.lineTo(0, -192); ctx.lineTo(124, -150); ctx.closePath(); });
+    outlined(ctx, () => {
+      ctx.beginPath();
+      ctx.moveTo(0, -178); ctx.quadraticCurveTo(-9, -184, -18, -181); ctx.lineTo(-18, -170); ctx.quadraticCurveTo(-9, -173, 0, -167);
+      ctx.quadraticCurveTo(9, -173, 18, -170); ctx.lineTo(18, -181); ctx.quadraticCurveTo(9, -184, 0, -178); ctx.closePath();
+    }, lit ? BG : PAPER, 2.4);
+    line(ctx, [[0, -178], [0, -167]], 2.4);
+    outlined(ctx, () => { ctx.beginPath(); ctx.rect(-118, -152, 236, 18); });
+    for (const cx of [-88, -60, 46, 74]) {
+      outlined(ctx, () => { ctx.beginPath(); ctx.rect(cx, -132, 14, 106); }, PAPER, LW2);
+      outlined(ctx, () => { ctx.beginPath(); ctx.rect(cx - 4, -136, 22, 7); }, PAPER, 2.4);
+    }
+    outlined(ctx, () => { ctx.beginPath(); ctx.roundRect(-24, -92, 48, 66, [24, 24, 0, 0]); }, lit ? BG : PAPER);
+    line(ctx, [[0, -92], [0, -26]], 3);
+    outlined(ctx, () => { ctx.beginPath(); ctx.rect(-114, -28, 228, 14); });
+    outlined(ctx, () => { ctx.beginPath(); ctx.rect(-126, -14, 252, 14); });
+    plate(ctx, b, -143, 200);
+  },
+
+  // 4 · 월부 서재 — a reading house roofed with a big open book, shelves in the windows
+  reader(ctx, b, lit) {
+    outlined(ctx, () => { ctx.beginPath(); ctx.rect(-94, -120, 188, 120); });
+    const roof = () => { ctx.beginPath(); ctx.moveTo(-112, -112); ctx.lineTo(0, -198); ctx.lineTo(112, -112); ctx.closePath(); };
+    outlined(ctx, roof);
+    ctx.save(); roof(); ctx.clip();
+    for (let i = 1; i <= 3; i++) line(ctx, [[-112 + i * 13, -112], [0, -198 + i * 15], [112 - i * 13, -112]], 1.8);
+    ctx.restore();
+    outlined(ctx, () => { ctx.beginPath(); ctx.moveTo(6, -190); ctx.lineTo(17, -182); ctx.lineTo(17, -158); ctx.lineTo(11.5, -164); ctx.lineTo(6, -158); ctx.closePath(); }, BG, 2.2);
+    line(ctx, [[-124, -102], [0, -206], [124, -102]], 13);
+    ctx.strokeStyle = lit ? PAPER : BG; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.moveTo(-124, -102); ctx.lineTo(0, -206); ctx.lineTo(124, -102); ctx.stroke();
+    for (const wx of [-80, 30]) {
+      win(ctx, wx, -98, 50, 46, lit, 6);
+      const hs = [30, 22, 34, 26, 20, 31];
+      ctx.lineWidth = 1.6; ctx.strokeStyle = INK;
+      for (let i = 0; i < 6; i++) {
+        const bh = hs[(i + (wx > 0 ? 3 : 0)) % 6];
+        ctx.fillStyle = i % 2 ? INK : PAPER;
+        ctx.beginPath(); ctx.rect(wx + 4 + i * 7, -56 - bh, 6, bh); ctx.fill(); ctx.stroke();
+      }
+      line(ctx, [[wx + 3, -56], [wx + 47, -56]], 2.4);
+    }
+    outlined(ctx, () => { ctx.beginPath(); ctx.roundRect(-22, -80, 44, 80, [22, 22, 0, 0]); });
+    knob(ctx, 10, -38);
+    plate(ctx, b, -134, 150);
+  },
+
+  // 5 · 노트 서재 — a spiral notebook standing up, with a pencil leaning on it
+  notes(ctx, b, lit) {
+    outlined(ctx, () => { ctx.beginPath(); ctx.roundRect(-82, -190, 164, 190, [12, 12, 0, 0]); });
+    ctx.save();
+    ctx.globalAlpha = 0.28;
+    ctx.beginPath();
+    for (let y = -148; y < -8; y += 17) { ctx.moveTo(-70, y); ctx.lineTo(70, y); }
+    ctx.strokeStyle = INK; ctx.lineWidth = 1.8; ctx.stroke();
+    ctx.restore();
+    ctx.setLineDash([6, 6]); line(ctx, [[-56, -168], [-56, -6]], 2); ctx.setLineDash([]);
+    for (let i = 0; i < 7; i++) {
+      const x = -63 + i * 21;
+      ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(x, -176, 3.2, 0, 7); ctx.fill();
+      ctx.strokeStyle = INK; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.ellipse(x, -188, 6, 12, 0, Math.PI / 2, -Math.PI / 2, true); ctx.stroke();
+    }
+    win(ctx, -64, -118, 36, 30, lit, 5);
+    win(ctx, 28, -118, 36, 30, lit, 5);
+    outlined(ctx, () => { ctx.beginPath(); ctx.roundRect(-22, -76, 44, 76, [22, 22, 0, 0]); });
+    knob(ctx, 10, -36);
+    plate(ctx, b, -152, 150);
+    // the pencil, in front
+    ctx.save();
+    ctx.translate(98, 0);
+    ctx.rotate(-0.2);
+    outlined(ctx, () => { ctx.beginPath(); ctx.rect(-10, -176, 20, 146); }, BG, LW2);
+    line(ctx, [[-3.3, -176], [-3.3, -30]], 1.6);
+    line(ctx, [[3.3, -176], [3.3, -30]], 1.6);
+    outlined(ctx, () => { ctx.beginPath(); ctx.moveTo(-10, -30); ctx.lineTo(10, -30); ctx.lineTo(0, 0); ctx.closePath(); }, PAPER, LW2);
+    ctx.fillStyle = INK; ctx.beginPath(); ctx.moveTo(-3.6, -10); ctx.lineTo(3.6, -10); ctx.lineTo(0, 0); ctx.closePath(); ctx.fill();
+    outlined(ctx, () => { ctx.beginPath(); ctx.roundRect(-10, -196, 20, 22, [8, 8, 0, 0]); }, PAPER, LW2);
+    line(ctx, [[-10, -180], [10, -180]], 2.4);
+    ctx.restore();
+  },
+};
+
 function drawBuilding(ctx, b, fx, time, lit) {
   const [w, h] = BUILDING_SIZE[b.kind];
   const base = b.y - PLAZA_R + 22;
   ctx.save();
   ctx.translate(b.endX + (fx?.dx || 0), base);
   ctx.scale(fx?.sx || 1, fx?.sy || 1);
-  const L = -w / 2, R = w / 2;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-
-  if (b.kind === 'shop') {
-    outlined(ctx, () => { ctx.beginPath(); ctx.rect(L + 10, -h + 40, w - 20, h - 40); });
-    // striped awning with scalloped edge
-    const aw = () => {
-      ctx.beginPath(); ctx.moveTo(L, -h + 54); ctx.lineTo(L + 14, -h + 20); ctx.lineTo(R - 14, -h + 20); ctx.lineTo(R, -h + 54);
-      const n = 7, step = w / n;
-      for (let i = n; i > 0; i--) ctx.arc(L + step * (i - 0.5), -h + 54, step / 2, 0, Math.PI);
-      ctx.closePath();
-    };
-    outlined(ctx, aw);
-    ctx.save(); aw(); ctx.clip(); ctx.fillStyle = INK;
-    for (let i = 0; i < 7; i += 2) ctx.fillRect(L + (w / 7) * i, -h + 10, w / 7, 90);
-    ctx.restore();
-    ctx.strokeStyle = INK; ctx.lineWidth = LW; aw(); ctx.stroke();
-    outlined(ctx, () => { ctx.beginPath(); ctx.roundRect(-26, -80, 52, 80, [14, 14, 0, 0]); });
-    ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(14, -40, 4, 0, 7); ctx.fill();
-    for (const wx of [L + 22, R - 74]) {
-      outlined(ctx, () => { ctx.beginPath(); ctx.roundRect(wx, -72, 52, 42, 8); }, lit ? BG : PAPER, LW2);
-    }
-    plate(ctx, b, -h - 6, w - 70);
-  } else if (b.kind === 'house') {
-    outlined(ctx, () => { ctx.beginPath(); ctx.rect(L + 14, -h + 80, w - 28, h - 80); });
-    outlined(ctx, () => { ctx.beginPath(); ctx.rect(R - 62, -h + 14, 26, 50); });
-    outlined(ctx, () => { ctx.beginPath(); ctx.moveTo(L - 6, -h + 90); ctx.lineTo(0, -h + 6); ctx.lineTo(R + 6, -h + 90); ctx.closePath(); });
-    outlined(ctx, () => { ctx.beginPath(); ctx.arc(0, -h + 60, 16, 0, 7); }, lit ? BG : PAPER, LW2);
-    outlined(ctx, () => { ctx.beginPath(); ctx.roundRect(-24, -76, 48, 76, [24, 24, 0, 0]); });
-    ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(12, -36, 4, 0, 7); ctx.fill();
-    for (const wx of [L + 26, R - 72]) {
-      outlined(ctx, () => { ctx.beginPath(); ctx.rect(wx, -84, 46, 40); }, lit ? BG : PAPER, LW2);
-      ctx.beginPath(); ctx.moveTo(wx + 23, -84); ctx.lineTo(wx + 23, -44); ctx.moveTo(wx, -64); ctx.lineTo(wx + 46, -64); ctx.lineWidth = 3; ctx.stroke();
-    }
-    plate(ctx, b, -h - 20, w - 50);
-  } else {
-    outlined(ctx, () => { ctx.beginPath(); ctx.rect(L + 10, -h + 30, w - 20, h - 30); });
-    outlined(ctx, () => { ctx.beginPath(); ctx.rect(L + 4, -h + 18, w - 8, 18); });
-    ctx.strokeStyle = INK; ctx.lineWidth = LW2;
-    ctx.beginPath(); ctx.moveTo(0, -h + 18); ctx.lineTo(0, -h - 30); ctx.stroke();
-    const fw = Math.sin(time * 5) * 4;
-    outlined(ctx, () => { ctx.beginPath(); ctx.moveTo(2, -h - 30); ctx.quadraticCurveTo(22, -h - 34 + fw, 40, -h - 22); ctx.lineTo(2, -h - 14); ctx.closePath(); }, PAPER, 2.4);
-    for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
-      const wx = L + 28 + c * 40, wy = -h + 52 + r * 40;
-      outlined(ctx, () => { ctx.beginPath(); ctx.roundRect(wx, wy, 26, 26, 5); }, lit && (r + c + Math.floor(time * 3)) % 2 ? BG : PAPER, 2.4);
-    }
-    outlined(ctx, () => { ctx.beginPath(); ctx.roundRect(-24, -62, 48, 62, [10, 10, 0, 0]); });
-    ctx.beginPath(); ctx.moveTo(0, -62); ctx.lineTo(0, 0); ctx.lineWidth = 3; ctx.stroke();
-    plate(ctx, b, -h + 4, w + 20);
-  }
+  BUILDINGS[b.kind](ctx, b, lit, time);
 
   // big number badge, stuck on like a sticker
   ctx.save();
-  ctx.translate(L - 4, -h + 26 + (fx?.badgeY || 0));
+  ctx.translate(-w / 2 - 4, -h + 26 + (fx?.badgeY || 0));
   ctx.rotate(-0.16 + (fx?.badgeR || 0));
   ctx.scale(fx?.badgeS || 1, fx?.badgeS || 1);
   outlined(ctx, () => { ctx.beginPath(); ctx.arc(0, 0, 34, 0, 7); }, lit ? BG : PAPER, LW);
