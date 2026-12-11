@@ -1,7 +1,8 @@
 // Presentation-only "juice": springs, particles, camera, arrival/enter cutscenes.
 // Listens to Car events and reads Car state; never moves the car itself (except the enter cutscene pose).
 import { WORLD, BRANCHES, BRANCH, PLAZA_R, MAIN, isOnMain, branchAt, plazaAt } from './world.js';
-import { CAR_H } from './render2d.js';
+import { CAR_H, AIR_Y } from './render2d.js';
+import { TUNE } from './car.js';
 
 const TAU = Math.PI * 2, DEG = Math.PI / 180;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -10,8 +11,12 @@ const easeInCubic = (t) => t * t * t;
 const easeInQuart = (t) => t ** 4;
 const easeOutCubic = (t) => 1 - (1 - t) ** 3;
 const easeOutBack = (t, s = 1.7) => 1 + (s + 1) * (t - 1) ** 3 + s * (t - 1) ** 2;
+const easeInOutCubic = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const OUT_HOP = 0.5; // seconds for the car to hop back out of a door
+export const ROCKET_T = 0.3; // seconds of rocket flight when you pick a building directly
+const AXIS = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 };
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 class Spring {
   constructor(k, c) { this.k = k; this.c = c; this.x = 0; this.v = 0; }
@@ -48,6 +53,7 @@ export class FX {
     this.timers = [];
     this.hint = 0;
     this.enter = null;
+    this.hop = null; // rocket flight to a building
     this.irisK = 0; // 0 open … 1 closed
     this.bfx = {};
     BRANCHES.forEach((b, i) => (this.bfx[b.id] = { i, sq: new Spring(260, 9), pop: new Spring(200, 8), wig: new Spring(200, 6), lockT: 9, sx: 1, sy: 1, dx: 0, badgeS: 1, badgeR: 0, badgeY: 0 }));
@@ -147,7 +153,7 @@ export class FX {
     this.phase += dt * TAU * (2.5 + 4.5 * s) * (moving ? 1 : 0);
     this.idle = moving || c.corner ? 0 : this.idle + dt;
     if (this.rev > 0) this.rev--;
-    if (this.idle > 0.3 && M && !this.enter) {
+    if (this.idle > 0.3 && M && !this.enter && !this.hop) {
       this.puttT += dt;
       if (this.puttT > 2.6) { this.puttT = 0; const [rx, ry] = this.rear(c.facing, 6); this.puff(rx, ry, 0, -20, 6, 0.4, 8); this.puttHop = 0.06; }
     } else this.puttT = 0;
@@ -217,7 +223,7 @@ export class FX {
     this.sparks = this.sparks.filter((p) => p.life > 0);
     for (const r of this.rings) { r.life -= dt; const k = easeOutCubic(1 - r.life / r.max); r.r = 20 + 100 * k; r.w = 5 * (1 - k); }
     this.rings = this.rings.filter((r) => r.life > 0);
-    for (const l of this.lines) { l.life -= dt; l.len = 50 * (l.life / l.max); }
+    for (const l of this.lines) { l.life -= dt; l.len = (l.L || 50) * (l.life / l.max); }
     this.lines = this.lines.filter((l) => l.life > 0);
     for (const m of this.skids) m.life -= dt / 3;
     this.skids = this.skids.filter((m) => m.life > 0);
@@ -249,10 +255,11 @@ export class FX {
     }
 
     // junction hints pop in when idle where roads meet
-    const showHint = this.idle > 0.6 && !this.enter && !plazaAt(c);
+    const showHint = this.idle > 0.6 && !this.enter && !this.hop && !plazaAt(c);
     this.hint = clamp(this.hint + (showHint ? dt / 0.2 : -dt / 0.12), 0, 1);
 
     this.updateEnter(dt);
+    this.updateHop(dt);
     this.updateCamera(dt, R);
   }
 
@@ -284,6 +291,7 @@ export class FX {
   carPose() {
     const c = this.car;
     const M = this.M;
+    if (this.hop) return this.rocketPose(this.hop);
     const s = c.speed01;
     let facing = c.facing;
     let sx = 1, sy = 1, rot = 0, lift = 0, ox = 0, oy = 0, scale = 1, hidden = false;
@@ -423,34 +431,114 @@ export class FX {
       e.go();
     }
   }
+  // ── rocket: picking a building (tap, number chip or key) flies straight there in ROCKET_T ──
+  // The car swaps for a rocket in a puff, arcs over the map with the camera on the same curve,
+  // and lands on the plaza in another puff; land() then puts the real car there (main.js).
+  startRocket(b, land) {
+    const c = this.car;
+    const ax = c.x, ay = c.y, bx = b.endX, by = b.y;
+    const dx = bx - ax, dy = by - ay, d = Math.hypot(dx, dy);
+    // one view for the whole flight, by the main way it goes; the rest is a tilt
+    const facing = Math.abs(dx) >= Math.abs(dy) * 0.8 ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down';
+    const side = facing === 'left' || facing === 'right';
+    const tilt = clamp(wrap(Math.atan2(dy, dx) - AXIS[facing]), -40 * DEG, 40 * DEG);
+    this.flip = null;
+    this.hop = { b, t: 0, u: 0, k: 0, ax, ay, bx, by, facing, side, tilt, H: clamp(d * 0.16, 50, 130) * (side ? 1 : 0.5), land, cam0: null, acc: 0 };
+    this.shake(0.15);
+    this.rings.push({ x: ax, y: ay + 10, life: 0.3, max: 0.3 });
+    this.poofAt(ax, ay);
+  }
+  // a puff that hides the car ↔ rocket swap, plus dust kicked out along the ground
+  poofAt(x, y) {
+    for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU + 0.4; this.puff(x + Math.cos(a) * 36, y + 30, Math.cos(a) * 90, Math.sin(a) * 30, 12, 0.4, 50 + Math.sin(a) * 26); }
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; this.puff(x + Math.cos(a) * 44, y + 22, Math.cos(a) * 150, Math.sin(a) * 50, 9, 0.45); }
+  }
+  // where the rocket is: its spot on the ground (the shadow) and how high above it
+  hopAt(h) {
+    return { x: h.ax + (h.bx - h.ax) * h.k, y: h.ay + (h.by - h.ay) * h.k, lift: Math.sin(Math.PI * h.u) * h.H };
+  }
+  rocketAngle(h) {
+    // horizontal: nose up while climbing, down while coming in to land; vertical: a little wobble
+    const pitch = h.side ? (h.facing === 'right' ? -1 : 1) * 22 * DEG * Math.cos(Math.PI * h.u) : Math.sin(h.u * 3 * Math.PI) * 4 * DEG;
+    return clamp(h.tilt + pitch, -50 * DEG, 50 * DEG);
+  }
+  updateHop(dt) {
+    const h = this.hop;
+    if (!h) return;
+    h.t += dt;
+    h.u = clamp(h.t / ROCKET_T, 0, 1);
+    h.k = easeInOutCubic(h.u);
+    const g = this.hopAt(h);
+    // exhaust out of the tail and speed lines streaming past, both up in the air with the rocket
+    const ang = AXIS[h.facing] + this.rocketAngle(h);
+    const nx = Math.cos(ang), ny = Math.sin(ang);
+    const cx = g.x, cy = g.y - AIR_Y - g.lift;
+    if (h.u < 0.97) {
+      h.acc += dt * 110;
+      while (h.acc >= 1) {
+        h.acc--;
+        const j = (Math.random() - 0.5) * 22;
+        const tx = cx - nx * 92 - ny * j, ty = cy - ny * 92 + nx * j;
+        const r0 = 7 + Math.random() * 5;
+        this.puffs.push({ x: tx, y: ty, vx: -nx * 140 + (Math.random() - 0.5) * 70, vy: -ny * 140 + (Math.random() - 0.5) * 70, r0: r0 * 1.3, life: 0.38, max: 0.38, h: 0, r: 0, air: true });
+        if (Math.random() < 0.5) {
+          const o = (Math.random() - 0.5) * 120;
+          this.lines.push({ x: cx - ny * o - nx * 40, y: cy + nx * o - ny * 40, dx: -nx, dy: -ny, L: 90, len: 90, life: 0.16, max: 0.16, air: true });
+        }
+      }
+      if (this.puffs.length > 140) this.puffs.splice(0, this.puffs.length - 140);
+    }
+    if (h.u >= 1) {
+      this.hop = null;
+      this.qy.v -= 3; // the car drops out of the rocket with a squash
+      this.poofAt(h.bx, h.by);
+      h.land();
+    }
+  }
+  rocketPose(h) {
+    const g = this.hopAt(h);
+    const stretch = 1 + 0.2 * Math.sin(Math.PI * h.u); // longer at full speed
+    const grow = 1 + 0.12 * Math.sin(Math.PI * h.u); // nearer the camera at the top of the arc
+    const along = stretch * grow, across = grow / Math.sqrt(stretch);
+    return {
+      x: g.x, y: g.y, facing: `rocket-${h.facing}`,
+      pose: { sx: h.side ? along : across, sy: h.side ? across : along, rot: this.rocketAngle(h), lift: g.lift, ox: 0, oy: 0, hidden: false, air: true },
+    };
+  }
+
   lockDoor(id) { this.bfx[id].lockT = 0; this.bfx[id].wig.v += 6 * this.M; }
 
   // ── camera ──
-  updateCamera(dt, R) {
-    const c = this.car;
-    const cam = this.cam;
+  // where the camera wants to be for a car-like state {x, y, dir, v, corner}
+  camGoal(R, c) {
     const M = this.M;
-    let tx = WORLD.w / 2, ty = WORLD.h / 2 + 10, tz = 1;
-    let rate = 5;
     if (R.follow) {
       const look = M ? Math.min(180, c.v * 0.35) : 0;
-      tx = c.x + c.dir[0] * look;
-      ty = c.y - 40 + c.dir[1] * look;
-      tz = 1 - 0.1 * c.speed01 * M;
-      const pb = plazaAt(c);
-      if (pb && !c.corner) { tz = 1.12; ty = c.y - 130; }
+      let tx = c.x + c.dir[0] * look;
+      let ty = c.y - 40 + c.dir[1] * look;
+      let tz = 1 - 0.1 * (Math.max(0, c.v) / TUNE.VMAX) * M;
+      if (plazaAt(c) && !c.corner) { tz = 1.12; ty = c.y - 130; }
       // keep the car centred in the part of the stage the arrival card doesn't cover
       ty += (R.insetBottom || 0) / 2 / (R.base * tz);
-      if (!M) rate = 8;
-    } else {
-      // whole-width view: when the map is taller than the screen, glide along with the car
-      // (the clamp below turns this into a fixed overview whenever everything fits)
-      tx = c.x;
-      ty = c.y - 70 + (R.insetBottom || 0) / 2 / R.base;
-      rate = M ? 2.6 : 8;
+      return { tx, ty, tz, rate: M ? 5 : 8 };
     }
-    const a = this.camInit ? 1 - Math.exp(-rate * dt) : 1;
-    const e = this.enter;
+    // whole-width view: when the map is taller than the screen, glide along with the car
+    // (the clamp turns this into a fixed overview whenever everything fits)
+    return { tx: c.x, ty: c.y - 70 + (R.insetBottom || 0) / 2 / R.base, tz: 1, rate: M ? 2.6 : 8 };
+  }
+  clampView(R, tx, ty, zoom) {
+    const { hw, hh } = R.halfView(zoom);
+    return [
+      2 * hw >= WORLD.w ? WORLD.w / 2 : clamp(tx, hw - 30, WORLD.w - hw + 30),
+      2 * hh >= WORLD.h ? WORLD.h / 2 : clamp(ty, hh - 30, WORLD.h - hh + 30),
+    ];
+  }
+  updateCamera(dt, R) {
+    const cam = this.cam;
+    const M = this.M;
+    const g = this.camGoal(R, this.car);
+    const a = this.camInit ? 1 - Math.exp(-g.rate * dt) : 1;
+    const e = this.enter, h = this.hop;
     if (e && M && !e.visit) {
       // dive into the door: blend from where the camera is toward the door, zooming to 2.4×
       if (!e.cam0) e.cam0 = { x: cam.x, y: cam.y, z: cam.zoom };
@@ -459,11 +547,17 @@ export class FX {
       cam.x = e.cam0.x + (dx - e.cam0.x) * k;
       cam.y = e.cam0.y + (dy - e.cam0.y) * k;
       cam.zoom = e.cam0.z + (2.4 - e.cam0.z) * k;
+    } else if (h) {
+      // the rocket is too quick to chase: fly the camera on the rocket's own curve, pulling back a little mid-air
+      if (!h.cam0) h.cam0 = { x: cam.x, y: cam.y, z: cam.zoom };
+      const d = this.camGoal(R, { x: h.bx, y: h.by, dir: [0, 1], v: 0, corner: null });
+      const [dx, dy] = this.clampView(R, d.tx, d.ty, d.tz);
+      cam.zoom = (h.cam0.z + (d.tz - h.cam0.z) * h.k) * (1 - 0.1 * Math.sin(Math.PI * h.u));
+      cam.x = h.cam0.x + (dx - h.cam0.x) * h.k;
+      cam.y = h.cam0.y + (dy - h.cam0.y) * h.k;
     } else {
-      cam.zoom = this.camInit ? cam.zoom + (tz - cam.zoom) * (1 - Math.exp(-2.5 * dt)) : tz;
-      const { hw, hh } = R.halfView(cam.zoom);
-      tx = 2 * hw >= WORLD.w ? WORLD.w / 2 : clamp(tx, hw - 30, WORLD.w - hw + 30);
-      ty = 2 * hh >= WORLD.h ? WORLD.h / 2 : clamp(ty, hh - 30, WORLD.h - hh + 30);
+      cam.zoom = this.camInit ? cam.zoom + (g.tz - cam.zoom) * (1 - Math.exp(-2.5 * dt)) : g.tz;
+      const [tx, ty] = this.clampView(R, g.tx, g.ty, cam.zoom);
       cam.x += (tx - cam.x) * a;
       cam.y += (ty - cam.y) * a;
     }

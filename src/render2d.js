@@ -7,6 +7,9 @@ const INK = '#161616', PAPER = '#ffffff', BG = '#ffd23f', SHADE = '#e9b300', TUF
 const LW = 3.4, LW2 = 2.8; // ink weights, close to the sprites' own line
 const FONT = 'Jua, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif';
 export const CAR_H = 142; // sprite height in world units
+export const AIR_Y = 50; // a flying sprite is centred this far above its ground point (before lift): where the car's middle is
+// the upright rockets are slim drawings: draw them taller so the driver reads at the car's size
+const SPRITE_H = { 'rocket-up': CAR_H * 1.45, 'rocket-down': CAR_H * 1.45 };
 const WHEEL = 26; // wheel line below the car's road point
 
 export class Renderer {
@@ -129,15 +132,14 @@ export class Renderer {
       ctx.beginPath(); ctx.moveTo(m.x0, m.y0); ctx.lineTo(m.x1, m.y1); ctx.stroke();
     }
     ctx.globalAlpha = 1;
-    ctx.lineWidth = 2.6;
-    ctx.beginPath();
-    for (const l of st.lines) { ctx.moveTo(l.x, l.y); ctx.lineTo(l.x + l.dx * l.len, l.y + l.dy * l.len); }
-    ctx.stroke();
+    drawLines(ctx, st.lines.filter((l) => !l.air));
     for (const r of st.rings) {
       ctx.lineWidth = Math.max(0.01, r.w);
       ctx.beginPath(); ctx.ellipse(r.x, r.y, r.r, r.r * 0.55, 0, 0, 7); ctx.stroke();
     }
     for (const a of st.hints) drawHint(ctx, a);
+    const air = st.car.pose.air; // the rocket: its shadow runs along the ground, the rest flies over everything
+    if (air) this.drawCar(st.car, 'shadow');
 
     // depth-sorted things that stand up out of the ground
     const items = [];
@@ -151,11 +153,17 @@ export class Renderer {
     items.push([MAIN.bottom + 24, () => drawFlag(ctx, MAIN.x + 92, MAIN.bottom + 24, st.time)]);
     const carKey = st.car.y + WHEEL;
     // dust behind the car and in front of it, each batch inked as one merged cloud
-    items.push([carKey - 0.01, () => drawPuffs(ctx, st.puffs.filter((p) => p.y <= carKey))]);
-    items.push([carKey + 0.01, () => drawPuffs(ctx, st.puffs.filter((p) => p.y > carKey))]);
-    if (!st.car.pose.hidden) items.push([carKey, () => this.drawCar(st.car)]);
+    items.push([carKey - 0.01, () => drawPuffs(ctx, st.puffs.filter((p) => !p.air && p.y <= carKey))]);
+    items.push([carKey + 0.01, () => drawPuffs(ctx, st.puffs.filter((p) => !p.air && p.y > carKey))]);
+    if (!st.car.pose.hidden && !air) items.push([carKey, () => this.drawCar(st.car)]);
     items.sort((a, b) => a[0] - b[0]);
     for (const it of items) it[1]();
+
+    // up in the air: speed lines, exhaust, then the rocket
+    ctx.strokeStyle = INK;
+    drawLines(ctx, st.lines.filter((l) => l.air));
+    drawPuffs(ctx, st.puffs.filter((p) => p.air));
+    if (air) this.drawCar(st.car, 'body');
 
     for (const p of st.sparks) drawSpark(ctx, p);
   }
@@ -167,7 +175,7 @@ export class Renderer {
       this.spriteK = k;
       this.scaled = {};
       for (const [name, img] of Object.entries(this.sprites)) {
-        const h = Math.max(8, Math.round(CAR_H * k));
+        const h = Math.max(8, Math.round((SPRITE_H[name] || CAR_H) * k));
         const w = Math.round((h * img.width) / img.height);
         const c = document.createElement('canvas');
         c.width = w; c.height = h;
@@ -180,24 +188,36 @@ export class Renderer {
     return this.scaled[facing];
   }
 
-  drawCar(car) {
+  // part: 'shadow', 'body' or both. A flying sprite (pose.air) turns about its middle, AIR_Y above the ground.
+  drawCar(car, part) {
     const { ctx } = this;
     const img = this.spriteFor(car.facing);
     const p = car.pose;
-    const h = CAR_H;
+    const h = SPRITE_H[car.facing] || CAR_H;
     const w = (h * img.width) / img.height;
     ctx.save();
     ctx.translate(car.x, car.y + WHEEL - 4);
-    // the shadow stays on the ground while the body hops
-    const sh = (1 - Math.min(0.3, p.lift / 50)) * Math.min(1, Math.abs(p.sx) + 0.3);
-    ctx.fillStyle = SHADE;
-    ctx.beginPath();
-    ctx.ellipse(p.ox * 0.5, 2 + p.oy, Math.max(4, w * 0.42 * sh), 12 * sh, 0, 0, 7);
-    ctx.fill();
-    ctx.translate(p.ox, p.oy - p.lift);
-    ctx.rotate(p.rot);
-    ctx.scale(p.sx, p.sy);
-    ctx.drawImage(img, -w / 2, -h + 4, w, h);
+    if (part !== 'body') {
+      // the shadow stays on the ground while the body hops (or flies)
+      const sh = (1 - Math.min(0.3, p.lift / 50)) * Math.min(1, Math.abs(p.sx) + 0.3);
+      ctx.fillStyle = SHADE;
+      ctx.beginPath();
+      ctx.ellipse(p.ox * 0.5, 2 + p.oy, Math.max(4, w * 0.42 * sh), 12 * sh, 0, 0, 7);
+      ctx.fill();
+    }
+    if (part !== 'shadow') {
+      ctx.translate(p.ox, p.oy - p.lift);
+      if (p.air) {
+        ctx.translate(0, -(WHEEL - 4) - AIR_Y);
+        ctx.rotate(p.rot);
+        ctx.scale(p.sx, p.sy);
+        ctx.drawImage(img, -w / 2, -h / 2, w, h);
+      } else {
+        ctx.rotate(p.rot);
+        ctx.scale(p.sx, p.sy);
+        ctx.drawImage(img, -w / 2, -h + 4, w, h);
+      }
+    }
     ctx.restore();
   }
 }
@@ -521,6 +541,14 @@ function plate(ctx, b, y, maxW) {
 }
 
 // ── effects ──
+function drawLines(ctx, list) {
+  if (!list.length) return;
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  for (const l of list) { ctx.moveTo(l.x, l.y); ctx.lineTo(l.x + l.dx * l.len, l.y + l.dy * l.len); }
+  ctx.stroke();
+}
+
 function drawPuffs(ctx, list) {
   if (!list.length) return;
   ctx.fillStyle = INK;
