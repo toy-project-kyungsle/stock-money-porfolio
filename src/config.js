@@ -39,5 +39,6 @@ export const SITES = {
   },
 };
 
-// true 로 바꾸면 새 탭으로 열립니다.
-export const OPEN_IN_NEW_TAB = false;
+// true: 새 탭으로 열고, 지도에서는 차가 건물에 들어갔다가 돌아오면 다시 나와요.
+// false: 같은 탭에서 열어요 (문으로 들어가는 연출 뒤에 이동, 뒤로가기로 돌아와요).
+export const OPEN_IN_NEW_TAB = true;
