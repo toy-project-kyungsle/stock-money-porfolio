@@ -37,6 +37,7 @@ for (const b of BRANCHES) {
   for (const c of list) {
     const a = document.createElement('a');
     a.href = c.url;
+    if (OPEN_IN_NEW_TAB) { a.target = '_blank'; a.rel = 'noopener'; }
     a.textContent = `${b.id}. ${site.name}${c.name ? ` — ${c.name}` : ''}`;
     links.append(a);
   }
@@ -130,6 +131,7 @@ function showCard(id) {
   $('enterLabel').textContent = site.choices ? '고르기' : '들어가기';
   enterBtn.href = site.url || '#';
   enterBtn.target = OPEN_IN_NEW_TAB && site.url ? '_blank' : '';
+  enterBtn.rel = OPEN_IN_NEW_TAB ? 'noopener' : '';
   card.classList.remove('out', 'locked');
   card.hidden = false;
 }
@@ -158,7 +160,7 @@ function openChooser(id) {
     const a = document.createElement('a');
     a.className = 'opt';
     a.href = c.url;
-    if (OPEN_IN_NEW_TAB) a.target = '_blank';
+    if (OPEN_IN_NEW_TAB) { a.target = '_blank'; a.rel = 'noopener'; }
     a.innerHTML = '<i aria-hidden="true"></i><span><b></b><small></small></span><em aria-hidden="true">→</em>';
     a.querySelector('i').textContent = c.name.slice(0, 1);
     a.querySelector('b').textContent = c.name;
@@ -211,12 +213,27 @@ function enter(b, url = SITES[b.id]?.url) {
     say('아직 준비 중이에요.');
     return;
   }
-  if (OPEN_IN_NEW_TAB) { window.open(url, '_blank', 'noopener'); return; }
   held.length = 0;
+  if (OPEN_IN_NEW_TAB) {
+    // Open the tab right now, inside the click/keypress: browsers only allow pop-ups at that moment.
+    const w = window.open(url, '_blank');
+    if (w) {
+      w.opener = null; // the site can't reach back into this page
+      say(`${SITES[b.id]?.name || ''} — 새 탭에서 열었어요.`);
+      if (!fx.M) return; // reduced motion: no cutscene, the card stays
+      hideCard();
+      closeChooser(false);
+      // here, the car drives in and waits; it pops back out when you return to this tab
+      fx.startEnter(b, url, () => { shownFor = b.id; showCard(b.id); }, true);
+      return;
+    }
+    // pop-up blocked (some in-app browsers): open it in this tab instead
+  }
   hideCard();
   closeChooser(false);
   fx.startEnter(b, url, () => location.assign(url));
 }
+document.addEventListener('visibilitychange', () => fx.visibility(document.hidden));
 
 // Back button: the page comes back from the cache with the iris shut — open it again.
 addEventListener('pageshow', (e) => {

@@ -11,6 +11,7 @@ const easeInQuart = (t) => t ** 4;
 const easeOutCubic = (t) => 1 - (1 - t) ** 3;
 const easeOutBack = (t, s = 1.7) => 1 + (s + 1) * (t - 1) ** 3 + s * (t - 1) ** 2;
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+const OUT_HOP = 0.5; // seconds for the car to hop back out of a door
 
 class Spring {
   constructor(k, c) { this.k = k; this.c = c; this.x = 0; this.v = 0; }
@@ -323,27 +324,45 @@ export class FX {
     if (e) {
       const b = e.b;
       const doorY = b.y - PLAZA_R + 14;
-      if (e.t < 0.11) { y = b.y + 10 * easeOutCubic(e.t / 0.11); sy *= 1 - 0.15 * Math.sin((Math.PI * e.t) / 0.11) * M; }
-      else if (e.t < 0.45) { const k = easeInCubic((e.t - 0.11) / 0.34); y = b.y + 10 + (doorY - b.y - 10) * k; scale = 1 - 0.7 * k; }
-      else hidden = true;
       x = b.endX;
-      if (!this.flip) facing = 'up'; // drive away from us, into the door
+      if (e.out !== null) {
+        // back from the visit: popped out of the door, hopping down onto the plaza facing us
+        const k = clamp(e.out / OUT_HOP, 0, 1);
+        y = doorY + (b.y - doorY) * easeOutCubic(k);
+        scale = 0.3 + 0.7 * easeOutBack(k, 2.2);
+        lift += Math.sin(Math.PI * k) * 46;
+        facing = 'down';
+      } else {
+        if (e.t < 0.11) { y = b.y + 10 * easeOutCubic(e.t / 0.11); sy *= 1 - 0.15 * Math.sin((Math.PI * e.t) / 0.11) * M; }
+        else if (e.t < 0.45) { const k = easeInCubic((e.t - 0.11) / 0.34); y = b.y + 10 + (doorY - b.y - 10) * k; scale = 1 - 0.7 * k; }
+        else hidden = true;
+        if (!this.flip) facing = 'up'; // drive away from us, into the door
+      }
     }
     return { x, y, facing, pose: { sx: sx * scale, sy: sy * scale, rot, lift, ox, oy, hidden } };
   }
 
   // ── entering a building ──
-  startEnter(b, url, go) {
+  // visit = the site opened in a new tab: the car goes in, waits inside while you're away,
+  // and pops back out of the door once this tab is in view again. Otherwise the iris closes and go() navigates.
+  startEnter(b, url, go, visit = false) {
     const c = this.car;
-    this.enter = { b, t: 0, url, go, done: false, gulp: false, poof: false };
+    this.enter = { b, t: 0, url, go, done: false, gulp: false, poof: false, visit, away: false, backAt: null, out: null, landed: false };
     this.flip = { t: 0, dur: 0.11, seq: [c.facing, 'up'], hop: 6, uturn: false };
     this.qy.v -= 2 * this.M;
+  }
+  // main.js reports tab visibility; while hidden, frames stop, so the car simply waits inside
+  visibility(hidden) {
+    const e = this.enter;
+    if (!e?.visit) return;
+    if (hidden) { e.away = true; e.backAt = null; } else e.backAt = e.t;
   }
   updateEnter(dt) {
     const e = this.enter;
     if (!e) { this.irisK = Math.max(0, this.irisK - dt / 0.45); return; }
     e.t += dt;
     const b = e.b;
+    if (e.visit && this.M) { this.updateVisit(e, dt); return; }
     if (!this.M) { // reduced motion: a quick fade, then go
       this.irisK = clamp(e.t / 0.2, 0, 1);
       if (e.t >= 0.2 && !e.done) { e.done = true; e.go(); }
@@ -360,6 +379,49 @@ export class FX {
     }
     this.irisK = e.t < 0.45 ? 0 : easeInQuart(clamp((e.t - 0.45) / 0.4, 0, 1));
     if (e.t >= 0.9 && !e.done) { e.done = true; e.go(); }
+  }
+  updateVisit(e, dt) {
+    const b = e.b, f = this.bfx[b.id];
+    const doorY = b.y - PLAZA_R + 20;
+    this.irisK = 0;
+    if (e.out === null) {
+      // the way in is the same dash, gulp and poof as a normal entry
+      if (e.t > 0.11 && e.t < 0.45) {
+        this.lineAcc += dt * 40;
+        while (this.lineAcc >= 1) { this.lineAcc--; this.lines.push({ x: b.endX + (Math.random() - 0.5) * 70, y: this.car.y - 20 + Math.random() * 30, dx: 0, dy: 1, len: 50, life: 0.2, max: 0.2 }); }
+      }
+      if (e.t >= 0.43 && !e.gulp) { e.gulp = true; f.sq.v -= 3; }
+      if (e.t >= 0.45 && !e.poof) {
+        e.poof = true;
+        for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; this.puff(b.endX + Math.cos(a) * 20, doorY, Math.cos(a) * 120, Math.sin(a) * 60, 10, 0.5, 30); }
+      }
+      // inside: wobble now and then, then come out once you're back looking at this tab
+      if (e.t > 0.6) f.wig.v += Math.sin(e.t * 9) * 0.25;
+      const back = !e.away || (e.backAt !== null && e.t - e.backAt >= 0.35);
+      if (e.t >= 1.2 && back) {
+        e.out = 0;
+        f.sq.x = -0.12; f.sq.v = -2; // the building stretches up and spits the car out
+        f.pop.v += 5;
+        for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; this.puff(b.endX + Math.cos(a) * 24, doorY, Math.cos(a) * 140, Math.sin(a) * 70, 11, 0.5, 30); }
+      }
+      return;
+    }
+    e.out += dt;
+    if (e.out >= OUT_HOP && !e.landed) {
+      e.landed = true;
+      this.qy.v -= 3;
+      this.shake(0.25);
+      for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; this.puff(b.endX + Math.cos(a) * 44, b.y + 22, Math.cos(a) * 110, Math.sin(a) * 36, 9, 0.45); }
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * TAU + 0.3;
+        this.sparks.push({ x: b.endX + Math.cos(a) * 50, y: b.y - 60 + Math.sin(a) * 40, vx: Math.cos(a) * 360, vy: Math.sin(a) * 260, life: 0.55, max: 0.55, r: 11, rot: Math.random() * 6, spin: 5 });
+      }
+    }
+    if (e.out >= OUT_HOP + 0.12) {
+      this.enter = null;
+      this.car.dir = [0, 1]; // parked facing us, smiling
+      e.go();
+    }
   }
   lockDoor(id) { this.bfx[id].lockT = 0; this.bfx[id].wig.v += 6 * this.M; }
 
@@ -389,7 +451,7 @@ export class FX {
     }
     const a = this.camInit ? 1 - Math.exp(-rate * dt) : 1;
     const e = this.enter;
-    if (e && M) {
+    if (e && M && !e.visit) {
       // dive into the door: blend from where the camera is toward the door, zooming to 2.4×
       if (!e.cam0) e.cam0 = { x: cam.x, y: cam.y, z: cam.zoom };
       const k = easeInCubic(clamp((e.t - 0.35) / 0.55, 0, 1));
