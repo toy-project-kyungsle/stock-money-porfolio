@@ -10,8 +10,9 @@ const canvas = $('world'), stage = $('stage'), card = $('card'), iris = $('iris'
 
 const load = (src) => new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = src; });
 const FACINGS = ['up', 'down', 'left', 'right'];
-const imgs = await Promise.all(FACINGS.map((f) => load(`assets/car-${f}.png`)));
-const sprites = Object.fromEntries(FACINGS.map((f, i) => [f, imgs[i]]));
+const SPRITES = [...FACINGS.map((f) => [f, `assets/car-${f}.png`]), ...FACINGS.map((f) => [`rocket-${f}`, `assets/rocket-${f}.png`])];
+const imgs = await Promise.all(SPRITES.map(([, src]) => load(src)));
+const sprites = Object.fromEntries(SPRITES.map(([name], i) => [name, imgs[i]]));
 
 const scene = scenery();
 let fx;
@@ -49,17 +50,23 @@ live.setAttribute('aria-live', 'polite');
 document.body.append(live);
 const say = (t) => { live.textContent = t; };
 
+// Picking a building (tap, number chip or number key) means "take me there": hop in a rocket
+// and land on its plaza in a blink (fx.ROCKET_T). The arrow keys still drive the roads.
 function goTo(b) {
-  if (fx.enter) return;
-  if (plazaAt(car) === b && !car.corner) { fx.on('arrive', { id: b.id }); present(b.id); return; }
-  car.goTo(b);
+  if (fx.enter || fx.hop) return;
   held.length = 0;
+  if (plazaAt(car) === b && !car.corner) { fx.on('arrive', { id: b.id }); present(b.id); return; }
+  dismiss();
+  car.halt();
+  const land = () => { car.warp(b); arriveT = 0; present(b.id); };
+  if (fx.M) fx.startRocket(b, land);
+  else land(); // reduced motion: just be there
 }
 
 // ── input ──
 const KEYS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right' };
 const held = [];
-const press = (d) => { if (fx.enter) return; if (!held.includes(d)) held.push(d); car.blockKey = null; };
+const press = (d) => { if (fx.enter || fx.hop) return; if (!held.includes(d)) held.push(d); car.blockKey = null; };
 const release = (d) => { const i = held.indexOf(d); if (i >= 0) held.splice(i, 1); };
 
 const DIGIT = new RegExp(`^(Digit|Numpad)[1-${BRANCHES.length}]$`);
@@ -257,11 +264,11 @@ function frame(now) {
   last = now;
   if (fx.hitstop > 0) fx.hitstop -= dt;
   else {
-    if (!fx.enter) car.update(dt, held[held.length - 1] || null);
+    if (!fx.enter && !fx.hop) car.update(dt, held[held.length - 1] || null);
     fx.update(dt, R);
   }
 
-  const parked = !car.corner && !fx.enter ? plazaAt(car, 30) : null;
+  const parked = !car.corner && !fx.enter && !fx.hop ? plazaAt(car, 30) : null;
   here = parked && car.v < 60 ? parked.id : null;
   if (here && here !== shownFor) {
     arriveT += dt;
@@ -270,7 +277,7 @@ function frame(now) {
     arriveT = 0;
     if (shownFor && !fx.enter) dismiss();
   }
-  const target = car.dest && car.dest !== 'start' ? car.dest.id : here;
+  const target = fx.hop ? fx.hop.b.id : car.dest && car.dest !== 'start' ? car.dest.id : here;
   for (const el of chips.children) el.classList.toggle('on', +el.dataset.id === target);
 
   R.insetBottom = card.hidden || card.classList.contains('out') ? 0 : card.offsetHeight + 16;

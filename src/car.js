@@ -42,6 +42,19 @@ export class Car {
 
   goTo(dest) { this.dest = dest; this.blockKey = null; }
 
+  // Fast travel (the rocket): stop where you are, then land on a building's plaza in one step.
+  // The flight in between is only drawn (fx.js); the car itself never travels the road.
+  halt() { this.v = 0; this.a = 0; this.dest = null; this.corner = null; }
+  warp(b) {
+    this.halt();
+    this.x = b.endX;
+    this.y = b.y;
+    this.dir = [0, 1]; // climbs out facing us, smiling
+    this.turnLock = 0;
+    this.blockKey = null;
+    this.emit('arrive', { id: b.id });
+  }
+
   update(dt, key) {
     const T = TUNE;
     const v0 = this.v;
