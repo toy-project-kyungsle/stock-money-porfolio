@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────
-//  여기만 고치면 됩니다 — 각 건물(1~5)에 연결할 웹사이트
+//  여기만 고치면 됩니다 — 각 건물(1~6)에 연결할 웹사이트
 //  name: 건물 간판·버튼에 나오는 이름 (짧을수록 예뻐요)
 //  desc: 도착하면 뜨는 카드의 한 줄 설명
 //  url : 들어가면 열리는 주소. 비어 있으면 "준비 중" 도장이 찍혀요.
@@ -23,16 +23,21 @@ export const SITES = {
     ],
   },
   3: {
+    name: '홍부네 집',
+    desc: '홍부가 기가막혀 · 임장 메모 지도',
+    url: 'https://luciferhong.github.io/luciferhong/hongbu.html',
+  },
+  4: {
     name: '경희대 도서관',
     desc: '경희대학교 전자책도서관',
     url: 'https://khu.bookcube.biz/FxLibrary/index/',
   },
-  4: {
+  5: {
     name: '월부 서재',
     desc: '월부 아티클 서재 · 비밀번호로 열려요',
     url: 'https://toy-project-kyungsle.github.io/weolbu-reader/',
   },
-  5: {
+  6: {
     name: '노트 서재',
     desc: '나만의 노트 서재 · 비밀번호로 열려요',
     url: 'https://toy-project-kyungsle.github.io/notes-reader/',
