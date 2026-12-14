@@ -34,11 +34,12 @@ export const SITES = {
   },
   5: {
     name: '사이드 프로젝트',
-    desc: '직접 만든 서재들 · 비밀번호로 열려요',
-    title: '어느 서재로 갈까요?',
+    desc: '직접 만든 서재 · 보고서, 하나를 골라요',
+    title: '어느 프로젝트로 갈까요?',
     choices: [
       { name: '월부 서재', desc: '월부 아티클 서재 · 비밀번호로 열려요', url: 'https://toy-project-kyungsle.github.io/weolbu-reader/' },
       { name: '노트 서재', desc: '나만의 노트 서재 · 비밀번호로 열려요', url: 'https://toy-project-kyungsle.github.io/notes-reader/' },
+      { name: '아파트 수익률 보고서', desc: '단지 하나를 고르면 수익률 보고서 틀을 채워 줘요', url: 'https://toy-project-kyungsle.github.io/analyze-house-price/' },
     ],
   },
 };
