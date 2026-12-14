@@ -504,7 +504,7 @@ const BUILDINGS = {
     plate(ctx, b, -143, 200);
   },
 
-  // 5 · 월부 서재 — a reading house roofed with a big open book, shelves in the windows
+  // 5 · 사이드 프로젝트 (월부 서재 · 노트 서재) — a reading house roofed with a big open book, shelves in the windows
   reader(ctx, b, lit) {
     outlined(ctx, () => { ctx.beginPath(); ctx.rect(-94, -120, 188, 120); });
     const roof = () => { ctx.beginPath(); ctx.moveTo(-112, -112); ctx.lineTo(0, -198); ctx.lineTo(112, -112); ctx.closePath(); };
@@ -530,41 +530,6 @@ const BUILDINGS = {
     outlined(ctx, () => { ctx.beginPath(); ctx.roundRect(-22, -80, 44, 80, [22, 22, 0, 0]); });
     knob(ctx, 10, -38);
     plate(ctx, b, -134, 150);
-  },
-
-  // 6 · 노트 서재 — a spiral notebook standing up, with a pencil leaning on it
-  notes(ctx, b, lit) {
-    outlined(ctx, () => { ctx.beginPath(); ctx.roundRect(-82, -190, 164, 190, [12, 12, 0, 0]); });
-    ctx.save();
-    ctx.globalAlpha = 0.28;
-    ctx.beginPath();
-    for (let y = -148; y < -8; y += 17) { ctx.moveTo(-70, y); ctx.lineTo(70, y); }
-    ctx.strokeStyle = INK; ctx.lineWidth = 1.8; ctx.stroke();
-    ctx.restore();
-    ctx.setLineDash([6, 6]); line(ctx, [[-56, -168], [-56, -6]], 2); ctx.setLineDash([]);
-    for (let i = 0; i < 7; i++) {
-      const x = -63 + i * 21;
-      ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(x, -176, 3.2, 0, 7); ctx.fill();
-      ctx.strokeStyle = INK; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.ellipse(x, -188, 6, 12, 0, Math.PI / 2, -Math.PI / 2, true); ctx.stroke();
-    }
-    win(ctx, -64, -118, 36, 30, lit, 5);
-    win(ctx, 28, -118, 36, 30, lit, 5);
-    outlined(ctx, () => { ctx.beginPath(); ctx.roundRect(-22, -76, 44, 76, [22, 22, 0, 0]); });
-    knob(ctx, 10, -36);
-    plate(ctx, b, -152, 150);
-    // the pencil, in front
-    ctx.save();
-    ctx.translate(98, 0);
-    ctx.rotate(-0.2);
-    outlined(ctx, () => { ctx.beginPath(); ctx.rect(-10, -176, 20, 146); }, BG, LW2);
-    line(ctx, [[-3.3, -176], [-3.3, -30]], 1.6);
-    line(ctx, [[3.3, -176], [3.3, -30]], 1.6);
-    outlined(ctx, () => { ctx.beginPath(); ctx.moveTo(-10, -30); ctx.lineTo(10, -30); ctx.lineTo(0, 0); ctx.closePath(); }, PAPER, LW2);
-    ctx.fillStyle = INK; ctx.beginPath(); ctx.moveTo(-3.6, -10); ctx.lineTo(3.6, -10); ctx.lineTo(0, 0); ctx.closePath(); ctx.fill();
-    outlined(ctx, () => { ctx.beginPath(); ctx.roundRect(-10, -196, 20, 22, [8, 8, 0, 0]); }, PAPER, LW2);
-    line(ctx, [[-10, -180], [10, -180]], 2.4);
-    ctx.restore();
   },
 };
 
