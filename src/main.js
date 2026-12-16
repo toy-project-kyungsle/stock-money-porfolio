@@ -142,12 +142,15 @@ canvas.addEventListener('pointermove', (e) => { hover = pick(e)?.id ?? null; can
 canvas.addEventListener('pointerleave', () => { hover = null; canvas.classList.remove('hot'); });
 canvas.addEventListener('click', (e) => { const b = pick(e); if (b) goTo(b); });
 
-// ── arrival: a card at the bottom, or the chooser window for a building with several sites ──
+// ── arrival: a building with one site goes straight in; one with several opens the chooser window ──
 let here = null, shownFor = null, arriveT = 0, cardFor = null;
 const enterBtn = $('enterBtn');
+const direct = (id) => !!SITES[id]?.url && !SITES[id].choices?.length;
 function present(id) {
   shownFor = id;
-  if (SITES[id]?.choices?.length) { hideCard(); openChooser(id); } else showCard(id);
+  if (SITES[id]?.choices?.length) { hideCard(); openChooser(id); }
+  else if (direct(id)) { hideCard(); enter(BRANCH[id]); }
+  else showCard(id); // no site yet: the card with its "준비 중" stamp
 }
 function dismiss() {
   shownFor = null;
@@ -246,20 +249,21 @@ function enter(b, url = SITES[b.id]?.url) {
     return;
   }
   held.length = 0;
-  if (OPEN_IN_NEW_TAB) {
-    // Open the tab right now, inside the click/keypress: browsers only allow pop-ups at that moment.
+  // Browsers only allow a new tab during a click or keypress, or a few seconds after one. Arriving by
+  // rocket or by arrow keys is still inside that window; when it isn't (or pop-ups are blocked, as in
+  // some in-app browsers), the site opens in this tab instead.
+  if (OPEN_IN_NEW_TAB && navigator.userActivation?.isActive !== false) {
     const w = window.open(url, '_blank');
     if (w) {
       w.opener = null; // the site can't reach back into this page
       say(`${SITES[b.id]?.name || ''} — 새 탭에서 열었어요.`);
-      if (!fx.M) return; // reduced motion: no cutscene, the card stays
+      if (!fx.M) return; // reduced motion: no cutscene, the card or chooser stays
       hideCard();
       closeChooser(false);
       // here, the car drives in and waits; it pops back out when you return to this tab
-      fx.startEnter(b, url, () => { shownFor = b.id; showCard(b.id); }, true);
+      fx.startEnter(b, url, () => { shownFor = b.id; if (!direct(b.id)) showCard(b.id); }, true);
       return;
     }
-    // pop-up blocked (some in-app browsers): open it in this tab instead
   }
   hideCard();
   closeChooser(false);
@@ -272,13 +276,14 @@ addEventListener('pageshow', (e) => {
   if (!e.persisted) return;
   fx.enter = null;
   fx.irisK = 1;
-  shownFor = null;
+  // a building with several sites opens its chooser again; one with a single site must not send you straight back
+  if (!direct(shownFor)) shownFor = null;
 });
 
 function onCarEvent(type, e) {
   if (type === 'arrive') {
     const site = SITES[e.id] || {};
-    if (!site.choices) say(`${e.id}번 ${site.name || ''}에 도착했어요. Enter를 누르면 들어가요.`);
+    if (!site.choices && !site.url) say(`${e.id}번 ${site.name || ''}에 도착했어요. 아직 준비 중이에요.`);
   }
 }
 
