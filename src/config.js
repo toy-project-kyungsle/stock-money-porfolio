@@ -18,6 +18,7 @@ export const SITES = {
     title: '어느 창구로 갈까요?',
     choices: [
       { name: '호갱노노', desc: '실거래가부터 집 구하기까지', url: 'https://hogangnono.com/' },
+      { name: '네이버 부동산', desc: '매물 · 시세 · 단지 정보를 한눈에', url: 'https://land.naver.com/' },
       { name: '아실', desc: '아파트 실거래가 · 분양 · 입주물량', url: 'https://asil.kr/' },
       { name: '부동산지인', desc: '빅데이터로 보는 아파트 · 지역 분석', url: 'https://aptgin.com/' },
     ],
